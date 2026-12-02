@@ -1,0 +1,12 @@
+body { font-family: system-ui, sans-serif; margin: 0; background: #f7f7f8; color: #1a1a1a; }
+.centered-card { max-width: 400px; margin: 10vh auto; padding: 2rem; background: white; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); text-align: center; }
+.centered-card input, .centered-card button, .centered-card textarea { display: block; width: 100%; margin: 0.5rem 0; padding: 0.5rem; box-sizing: border-box; }
+.page { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+.nav { display: flex; gap: 1rem; padding: 1rem; background: #222; }
+.nav a, .nav button { color: white; text-decoration: none; background: none; border: none; cursor: pointer; font: inherit; }
+.error { color: #c0392b; }
+.success { color: #27ae60; }
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+th, td { border: 1px solid #ddd; padding: 0.5rem; text-align: left; }
+.exam-form { max-width: 700px; margin: 2rem auto; padding: 1rem; }
+.question { margin-bottom: 1.5rem; }
