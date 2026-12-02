@@ -31,6 +31,7 @@ function createApp(db) {
   }));
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
+  app.use('/api', require('./routes/auth')());
 
   return app;
 }
