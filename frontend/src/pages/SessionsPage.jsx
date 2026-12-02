@@ -8,13 +8,20 @@ export default function SessionsPage() {
   const [section, setSection] = useState(SECTIONS[0]);
   const [maxMarks, setMaxMarks] = useState(10);
   const [active, setActive] = useState(null);
+  const [activeDetail, setActiveDetail] = useState(null);
   const [error, setError] = useState('');
 
   function load() {
     api.getSessions().then((list) => {
       setSessions(list);
-      setActive(list.find((s) => s.status === 'active') || null);
-    });
+      const activeSession = list.find((s) => s.status === 'active') || null;
+      setActive(activeSession);
+      if (activeSession) {
+        api.getSession(activeSession.id).then(setActiveDetail).catch((err) => setError(err.message));
+      } else {
+        setActiveDetail(null);
+      }
+    }).catch((err) => setError(err.message));
   }
 
   useEffect(() => {
@@ -56,6 +63,12 @@ export default function SessionsPage() {
         <div className="active-session">
           <p>Active session: {active.section} ({active.max_marks} marks) — {active.present_count}/{active.total_students} present</p>
           <button onClick={() => close(active.id)}>Close Session</button>
+          {activeDetail && (
+            <div className="live-roll">
+              <p>Present: {activeDetail.present.length ? activeDetail.present.join(', ') : '—'}</p>
+              <p>Absent: {activeDetail.absent.length ? activeDetail.absent.join(', ') : '—'}</p>
+            </div>
+          )}
         </div>
       )}
       <h2>History</h2>

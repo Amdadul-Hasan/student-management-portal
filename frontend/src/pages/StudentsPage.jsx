@@ -12,7 +12,7 @@ export default function StudentsPage() {
   const [error, setError] = useState('');
 
   function load() {
-    api.getStudents(section).then(setStudents);
+    api.getStudents(section).then(setStudents).catch((err) => setError(err.message));
   }
 
   useEffect(load, [section]);

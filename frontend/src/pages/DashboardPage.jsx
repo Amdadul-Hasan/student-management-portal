@@ -6,9 +6,11 @@ const SECTIONS = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 export default function DashboardPage() {
   const [section, setSection] = useState('');
   const [rows, setRows] = useState([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.getDashboard(section || undefined).then(setRows);
+    setError('');
+    api.getDashboard(section || undefined).then(setRows).catch((err) => setError(err.message));
   }, [section]);
 
   return (
@@ -17,6 +19,7 @@ export default function DashboardPage() {
       <select value={section} onChange={(e) => setSection(e.target.value)}>
         {SECTIONS.map((s) => <option key={s} value={s}>{s || 'All sections'}</option>)}
       </select>
+      {error && <p className="error">{error}</p>}
       <table>
         <thead>
           <tr><th>Roll</th><th>Name</th><th>Section</th><th>Attendance</th><th>Exam Score</th></tr>

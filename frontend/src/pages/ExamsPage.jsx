@@ -9,7 +9,7 @@ export default function ExamsPage() {
   const [submissions, setSubmissions] = useState(null);
 
   function load() {
-    api.getExams().then(setExams);
+    api.getExams().then(setExams).catch((err) => setError(err.message));
   }
   useEffect(load, []);
 
@@ -28,8 +28,12 @@ export default function ExamsPage() {
   }
 
   async function viewSubmissions(id) {
-    const rows = await api.getExamSubmissions(id);
-    setSubmissions({ id, rows });
+    try {
+      const rows = await api.getExamSubmissions(id);
+      setSubmissions({ id, rows });
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (
