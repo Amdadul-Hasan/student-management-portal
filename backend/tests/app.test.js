@@ -78,3 +78,29 @@ test('createApp succeeds in production when SESSION_SECRET is strong', async () 
     }
   }
 });
+
+test('createApp sets trust proxy to 1 for Nginx reverse proxy', () => {
+  const db = createDb(':memory:');
+  try {
+    const app = createApp(db);
+    assert.equal(app.get('trust proxy'), 1);
+  } finally {
+    db.close();
+  }
+});
+
+test('malformed JSON request returns clean 400 error without stack trace', async () => {
+  const db = createDb(':memory:');
+  const app = createApp(db);
+  const res = await request(app)
+    .post('/api/attendance/mark')
+    .set('Content-Type', 'application/json')
+    .send('{not valid json');
+
+  assert.equal(res.status, 400);
+  assert.deepEqual(res.body, { error: 'Invalid request' });
+  // Verify no stack trace leaked
+  assert(!res.text.includes(' at '), 'Response should not contain stack trace');
+  assert(!res.text.includes('Error:'), 'Response should not contain Error keyword');
+  db.close();
+});

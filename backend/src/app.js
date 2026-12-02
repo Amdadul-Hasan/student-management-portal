@@ -18,6 +18,7 @@ function resolveSessionSecret() {
 
 function createApp(db) {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json());
   app.use(session({
     secret: resolveSessionSecret(),
@@ -35,6 +36,11 @@ function createApp(db) {
   app.use('/api', require('./routes/students')(db));
   app.use('/api', require('./routes/sessions')(db));
   app.use('/api', require('./routes/attendance')(db));
+
+  // Global error handler (must have exactly 4 parameters)
+  app.use((err, req, res, next) => {
+    res.status(400).json({ error: 'Invalid request' });
+  });
 
   return app;
 }
