@@ -37,6 +37,7 @@ function createApp(db) {
   app.use('/api', require('./routes/sessions')(db));
   app.use('/api', require('./routes/attendance')(db));
   app.use('/api', require('./routes/exams')(db));
+  app.use('/api', require('./routes/dashboard')(db));
 
   // Global error handler (must have exactly 4 parameters)
   app.use((err, req, res, next) => {
