@@ -34,6 +34,7 @@ function createApp(db) {
   app.use('/api', require('./routes/auth')());
   app.use('/api', require('./routes/students')(db));
   app.use('/api', require('./routes/sessions')(db));
+  app.use('/api', require('./routes/attendance')(db));
 
   return app;
 }
