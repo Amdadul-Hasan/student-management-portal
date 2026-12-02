@@ -49,19 +49,23 @@ function createApp(db) {
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
 
-    // Always log so a real server fault (disk full, DB locked, an
-    // unexpected TypeError) is visible in PM2 logs instead of silently
-    // swallowed.
-    console.error(err);
-
     // body-parser's express.json() throws a SyntaxError with
     // type === 'entity.parse.failed' for malformed JSON bodies; that's a
     // genuine client error and should stay a 400. Everything else that
     // reaches this handler is unexpected, so default to 500 instead of
     // misreporting a server fault as a client error.
     if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+      // Don't log the raw error here: body-parser attaches the offending
+      // request body to this error (err.body), which can contain sensitive
+      // data submitted by the client. Log only safe, non-content fields.
+      console.error('JSON parse failure:', { name: err.name, type: err.type });
       return res.status(400).json({ error: 'Invalid request' });
     }
+
+    // An unexpected server fault (disk full, DB locked, a TypeError, ...).
+    // Log the full stack here — this is exactly the case where we want
+    // detail, and it isn't attacker-controlled request content.
+    console.error(err.stack || err);
 
     const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600
       ? err.status
