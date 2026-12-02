@@ -122,3 +122,31 @@ test('GET /api/exams/:id/submissions lists graded submissions', async () => {
   assert.equal(res.body[0].score, 5);
   db.close();
 });
+
+test('POST /api/exams requires auth', async () => {
+  const db = createDb(':memory:');
+  const app = createApp(db);
+  const res = await request(app).post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions });
+  assert.equal(res.status, 401);
+  db.close();
+});
+
+test('GET /api/exams requires auth', async () => {
+  const db = createDb(':memory:');
+  const app = createApp(db);
+  const res = await request(app).get('/api/exams');
+  assert.equal(res.status, 401);
+  db.close();
+});
+
+test('GET /api/exams/:id/submissions requires auth', async () => {
+  const db = createDb(':memory:');
+  seedStudent(db);
+  const app = createApp(db);
+  const agent = await loggedInAgent(app);
+  const create = await agent.post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions });
+
+  const res = await request(app).get(`/api/exams/${create.body.id}/submissions`);
+  assert.equal(res.status, 401);
+  db.close();
+});

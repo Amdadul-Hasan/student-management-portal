@@ -45,3 +45,11 @@ test('GET /api/dashboard aggregates attendance and exam totals per student', asy
 
   db.close();
 });
+
+test('GET /api/dashboard requires auth', async () => {
+  const db = createDb(':memory:');
+  const app = createApp(db);
+  const res = await request(app).get('/api/dashboard');
+  assert.equal(res.status, 401);
+  db.close();
+});

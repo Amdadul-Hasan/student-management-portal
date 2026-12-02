@@ -87,3 +87,19 @@ test('GET /api/sessions lists history with present/total counts', async () => {
   assert.equal(res.body[0].present_count, 0);
   db.close();
 });
+
+test('POST /api/sessions requires auth', async () => {
+  const db = createDb(':memory:');
+  const app = createApp(db);
+  const res = await request(app).post('/api/sessions').send({ section: 'A1', max_marks: 10 });
+  assert.equal(res.status, 401);
+  db.close();
+});
+
+test('GET /api/sessions requires auth', async () => {
+  const db = createDb(':memory:');
+  const app = createApp(db);
+  const res = await request(app).get('/api/sessions');
+  assert.equal(res.status, 401);
+  db.close();
+});
