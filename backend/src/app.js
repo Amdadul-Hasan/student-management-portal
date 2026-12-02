@@ -32,6 +32,7 @@ function createApp(db) {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api', require('./routes/auth')());
+  app.use('/api', require('./routes/students')(db));
 
   return app;
 }
