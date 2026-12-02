@@ -46,3 +46,55 @@ test('logout clears the session', async () => {
   assert.equal(meRes.body.isAdmin, false);
   db.close();
 });
+
+test('login with empty-string username and password fails', async () => {
+  const db = createDb(':memory:');
+  const app = createApp(db);
+  const res = await request(app).post('/api/login').send({ username: '', password: '' });
+  assert.equal(res.status, 401);
+  db.close();
+});
+
+test('app rejects load when ADMIN_USERNAME is unset', async () => {
+  // Clear the env var and try to reload the module
+  const savedUsername = process.env.ADMIN_USERNAME;
+  delete process.env.ADMIN_USERNAME;
+
+  try {
+    // Clear require cache for the auth routes module
+    delete require.cache[require.resolve('../src/routes/auth')];
+
+    // Attempting to require should throw
+    assert.throws(() => {
+      require('../src/routes/auth');
+    }, /ADMIN_USERNAME/);
+  } finally {
+    // Restore env var and reload module
+    process.env.ADMIN_USERNAME = savedUsername;
+    delete require.cache[require.resolve('../src/routes/auth')];
+    // Re-require to restore clean state for next tests
+    require('../src/routes/auth');
+  }
+});
+
+test('app rejects load when ADMIN_PASSWORD is unset', async () => {
+  // Clear the env var and try to reload the module
+  const savedPassword = process.env.ADMIN_PASSWORD;
+  delete process.env.ADMIN_PASSWORD;
+
+  try {
+    // Clear require cache for the auth routes module
+    delete require.cache[require.resolve('../src/routes/auth')];
+
+    // Attempting to require should throw
+    assert.throws(() => {
+      require('../src/routes/auth');
+    }, /ADMIN_PASSWORD/);
+  } finally {
+    // Restore env var and reload module
+    process.env.ADMIN_PASSWORD = savedPassword;
+    delete require.cache[require.resolve('../src/routes/auth')];
+    // Re-require to restore clean state for next tests
+    require('../src/routes/auth');
+  }
+});

@@ -1,3 +1,6 @@
+process.env.ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
+process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'password';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');

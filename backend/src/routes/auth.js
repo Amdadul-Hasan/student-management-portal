@@ -1,5 +1,20 @@
 const express = require('express');
 const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+
+function validateCredentials() {
+  const username = process.env.ADMIN_USERNAME;
+  const password = process.env.ADMIN_PASSWORD;
+
+  if (!username || username.length === 0) {
+    throw new Error('ADMIN_USERNAME environment variable must be set to a non-empty value');
+  }
+  if (!password || password.length === 0) {
+    throw new Error('ADMIN_PASSWORD environment variable must be set to a non-empty value');
+  }
+
+  return { username, password };
+}
 
 function timingSafeEqual(a, b) {
   const bufA = Buffer.from(String(a));
@@ -8,24 +23,54 @@ function timingSafeEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+// Validate credentials at module load time (fail-closed)
+const credentials = validateCredentials();
+
+// Rate limiter for login route
+const loginLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10, // 10 requests per windowMs
+  message: 'Too many login attempts, please try again later',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 module.exports = function authRoutes() {
   const router = express.Router();
 
-  router.post('/login', (req, res) => {
+  router.post('/login', loginLimiter, (req, res) => {
     const { username, password } = req.body || {};
-    const expectedUser = process.env.ADMIN_USERNAME || '';
-    const expectedPass = process.env.ADMIN_PASSWORD || '';
-    const validUser = typeof username === 'string' && timingSafeEqual(username, expectedUser);
-    const validPass = typeof password === 'string' && timingSafeEqual(password, expectedPass);
+    const validUser = typeof username === 'string' && timingSafeEqual(username, credentials.username);
+    const validPass = typeof password === 'string' && timingSafeEqual(password, credentials.password);
     if (!validUser || !validPass) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
-    req.session.isAdmin = true;
-    res.json({ ok: true });
+
+    // Regenerate session to prevent session fixation attacks
+    req.session.regenerate((regenerateErr) => {
+      if (regenerateErr) {
+        return res.status(500).json({ error: 'Session regeneration failed' });
+      }
+
+      req.session.isAdmin = true;
+
+      // Save session before responding
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          return res.status(500).json({ error: 'Session save failed' });
+        }
+        res.json({ ok: true });
+      });
+    });
   });
 
   router.post('/logout', (req, res) => {
-    req.session.destroy(() => res.json({ ok: true }));
+    req.session.destroy((destroyErr) => {
+      if (destroyErr) {
+        return res.status(500).json({ error: 'Logout failed' });
+      }
+      res.json({ ok: true });
+    });
   });
 
   router.get('/me', (req, res) => {
