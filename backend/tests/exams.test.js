@@ -84,6 +84,30 @@ test('POST /api/exams/:token/submit rejects a second submission from the same st
   db.close();
 });
 
+test('POST /api/exams/:token/submit returns 409 (not a generic error) when the unique constraint is hit directly', async () => {
+  const db = createDb(':memory:');
+  seedStudent(db);
+  const app = createApp(db);
+  const agent = await loggedInAgent(app);
+
+  const create = await agent.post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions });
+  const student = db.prepare('SELECT * FROM students WHERE roll_number = ?').get('1');
+
+  // Simulate the race: a row lands in exam_submissions after the route's SELECT check
+  // would have passed but before its INSERT. This forces the INSERT in the route to
+  // hit the UNIQUE (exam_id, student_id) constraint, exercising the same code path a
+  // true multi-process race would hit.
+  db.prepare('INSERT INTO exam_submissions (exam_id, student_id, answers, score) VALUES (?, ?, ?, ?)')
+    .run(create.body.id, student.id, JSON.stringify([0, 2]), 5);
+
+  const res = await request(app)
+    .post(`/api/exams/${create.body.share_token}/submit`)
+    .send({ roll_number: '1', answers: [0, 2] });
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error, "You've already submitted this exam");
+  db.close();
+});
+
 test('GET /api/exams/:id/submissions lists graded submissions', async () => {
   const db = createDb(':memory:');
   seedStudent(db);

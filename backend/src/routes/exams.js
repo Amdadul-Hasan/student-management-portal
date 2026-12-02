@@ -65,8 +65,15 @@ module.exports = function examsRoutes(db) {
     const questions = JSON.parse(exam.questions);
     const { score, maxScore } = gradeSubmission(questions, answers);
 
-    db.prepare('INSERT INTO exam_submissions (exam_id, student_id, answers, score) VALUES (?, ?, ?, ?)')
-      .run(exam.id, student.id, JSON.stringify(answers || []), score);
+    try {
+      db.prepare('INSERT INTO exam_submissions (exam_id, student_id, answers, score) VALUES (?, ?, ?, ?)')
+        .run(exam.id, student.id, JSON.stringify(answers || []), score);
+    } catch (err) {
+      if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+        return res.status(409).json({ error: "You've already submitted this exam" });
+      }
+      throw err;
+    }
 
     res.json({ score, max_score: maxScore });
   });
