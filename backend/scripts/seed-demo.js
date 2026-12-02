@@ -1,7 +1,12 @@
+require('dotenv').config();
 const path = require('path');
 const { createDb } = require('../src/db');
 
-const dbPath = path.join(__dirname, '..', 'data.sqlite');
+// Resolve the DB path the same way backend/src/server.js does, so seeding
+// targets whatever database the app would actually use.
+const dbPath = process.env.DB_PATH
+  ? path.resolve(__dirname, '..', process.env.DB_PATH)
+  : path.join(__dirname, '..', 'data.sqlite');
 const db = createDb(dbPath);
 
 const demoStudents = [

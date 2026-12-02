@@ -34,9 +34,21 @@ npm test
 ## Production deployment (VPS)
 
 1. Copy the repo to the VPS, create `backend/.env` with real credentials.
+   `better-sqlite3` is a native module: on common platforms (Linux x64/arm64,
+   recent Node versions) `npm install` pulls a prebuilt binary and just
+   works, but on an unsupported platform it needs a C++ build toolchain
+   (`build-essential`/`python3`) to compile from source. `backend/data.sqlite`
+   is created automatically on first run — don't manually copy it between
+   environments.
 2. `cd backend && npm install --production`
 3. `cd frontend && npm install && npm run build` (outputs `frontend/dist`)
-4. From the repo root: `pm2 start ecosystem.config.js`
+4. From the repo root: `pm2 start ecosystem.config.js`. This app must run as
+   a single PM2 instance — see the comment in `ecosystem.config.js`.
 5. Copy `nginx.conf.example` to your Nginx sites-available, update `server_name`
    and the `root` path, then reload Nginx.
-6. Point DNS at the VPS and set up SSL (e.g. via certbot) as usual.
+6. Point DNS at the VPS and set up SSL (e.g. via `certbot --nginx`) **before**
+   trying to log in. The admin login session cookie is `secure: true` in
+   production, so it is only ever stored by the browser over HTTPS — over
+   plain HTTP, login will appear to succeed but the session will never
+   stick, and you'll be bounced straight back to `/login`. See the comment
+   at the top of `nginx.conf.example` for details.
