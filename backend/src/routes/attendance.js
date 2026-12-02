@@ -1,7 +1,16 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 
-const attendanceLimiter = rateLimit({ windowMs: 60 * 1000, max: 30 });
+// 200/min is generous enough to absorb a whole class (20-25 students)
+// behind shared campus NAT marking attendance around the same time, while
+// still meaningfully bounded.
+const attendanceLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'Too many requests, please try again shortly' }),
+});
 
 module.exports = function attendanceRoutes(db) {
   const router = express.Router();

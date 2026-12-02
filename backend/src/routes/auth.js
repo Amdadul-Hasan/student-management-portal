@@ -26,13 +26,15 @@ function timingSafeEqual(a, b) {
 // Validate credentials at module load time (fail-closed)
 const credentials = validateCredentials();
 
-// Rate limiter for login route
+// Rate limiter for login route. 200/min is generous enough to absorb a
+// whole class behind shared campus NAT (one public IP) plus refresh-mashing,
+// while still meaningfully bounding brute-force attempts.
 const loginLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 10, // 10 requests per windowMs
-  message: 'Too many login attempts, please try again later',
+  max: 200,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'Too many requests, please try again shortly' }),
 });
 
 module.exports = function authRoutes() {

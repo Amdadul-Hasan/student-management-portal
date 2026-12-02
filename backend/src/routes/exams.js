@@ -4,7 +4,16 @@ const { requireAuth } = require('../middleware/auth');
 const { validateQuestions, gradeSubmission } = require('../lib/grading');
 const { generateToken } = require('../lib/token');
 
-const submitLimiter = rateLimit({ windowMs: 60 * 1000, max: 10 });
+// 200/min is generous enough to absorb a whole class (20-25 students)
+// behind shared campus NAT finishing an exam around the same time, while
+// still meaningfully bounded.
+const submitLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'Too many requests, please try again shortly' }),
+});
 
 module.exports = function examsRoutes(db) {
   const router = express.Router();
