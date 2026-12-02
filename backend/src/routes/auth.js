@@ -26,12 +26,13 @@ function timingSafeEqual(a, b) {
 // Validate credentials at module load time (fail-closed)
 const credentials = validateCredentials();
 
-// Rate limiter for login route. 200/min is generous enough to absorb a
-// whole class behind shared campus NAT (one public IP) plus refresh-mashing,
-// while still meaningfully bounding brute-force attempts.
+// Rate limiter for login route. Unlike the public attendance/exam-submit
+// routes, this guards a single hardcoded admin account, so it stays tight —
+// 10/min bounds brute-force attempts against one set of credentials. Only
+// the JSON error body was in scope for the earlier "generous limits" fix.
 const loginLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 200,
+  max: 10,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => res.status(429).json({ error: 'Too many requests, please try again shortly' }),
