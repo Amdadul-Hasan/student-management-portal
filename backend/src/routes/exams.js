@@ -4,14 +4,33 @@ const { requireAuth } = require('../middleware/auth');
 const { validateQuestions, gradeSubmission } = require('../lib/grading');
 const { generateToken } = require('../lib/token');
 
-// 200/min is generous enough to absorb a whole class (20-25 students)
-// behind shared campus NAT finishing an exam around the same time, while
-// still meaningfully bounded.
+// 200/min per-IP is generous enough to absorb a whole class (20-25
+// students) behind shared campus NAT finishing an exam around the same
+// time, while still meaningfully bounded.
 const submitLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 200,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'Too many requests, please try again shortly' }),
+});
+
+// Secondary, identity-scoped limiter: 200/min per-IP alone is loose enough
+// that one client could rapidly sweep many different roll numbers against
+// the same exam to enumerate which ones exist or have already submitted.
+// This limiter is keyed by roll_number instead of IP, so a real student
+// submitting their own exam once is unaffected, but probing many roll
+// numbers quickly gets throttled per-identity. Falls back to the IP when
+// roll_number is missing so the limiter always has a key.
+const submitPerRollLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const roll = req.body && req.body.roll_number;
+    return roll ? `roll:${String(roll)}` : `ip:${req.ip}`;
+  },
   handler: (req, res) => res.status(429).json({ error: 'Too many requests, please try again shortly' }),
 });
 
@@ -59,7 +78,7 @@ module.exports = function examsRoutes(db) {
     res.json({ title: exam.title, questions });
   });
 
-  router.post('/exams/:token/submit', submitLimiter, (req, res) => {
+  router.post('/exams/:token/submit', submitLimiter, submitPerRollLimiter, (req, res) => {
     const { roll_number, answers } = req.body || {};
     const exam = db.prepare('SELECT * FROM exams WHERE share_token = ?').get(req.params.token);
     if (!exam) return res.status(404).json({ error: 'Exam not found' });

@@ -123,6 +123,43 @@ test('GET /api/exams/:id/submissions lists graded submissions', async () => {
   db.close();
 });
 
+test('POST /api/exams/:token/submit allows a normal single submission and throttles repeated attempts from the same roll_number', async () => {
+  const db = createDb(':memory:');
+  // Use a roll number not touched by any other test in this file: the
+  // per-roll-number limiter is a module-scoped express-rate-limit instance
+  // shared across every test in this process, so reusing roll '1' (already
+  // exercised by earlier tests above) would make this test see requests
+  // left over from them.
+  const freshRoll = 'rl-probe-1';
+  db.prepare('INSERT INTO students (roll_number, name, section) VALUES (?, ?, ?)').run(freshRoll, 'Throttle Test', 'A1');
+  const app = createApp(db);
+  const agent = await loggedInAgent(app);
+  const create = await agent.post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions });
+
+  // A single real submission from a student's own roll number is completely
+  // unaffected by the per-roll limiter.
+  const first = await request(app)
+    .post(`/api/exams/${create.body.share_token}/submit`)
+    .send({ roll_number: freshRoll, answers: [0, 2] });
+  assert.equal(first.status, 200);
+
+  // Repeatedly hitting the submit route with the same roll_number (e.g. a
+  // client probing/enumerating) should eventually get 429 from the
+  // identity-scoped limiter, even though every one of these individual
+  // requests is well within the per-IP limiter's 200/min budget. Subsequent
+  // attempts 409 (already submitted) rather than 200, but still count
+  // against the roll-keyed limiter since it runs before the route handler.
+  let lastStatus;
+  for (let i = 0; i < 10; i++) {
+    const res = await request(app)
+      .post(`/api/exams/${create.body.share_token}/submit`)
+      .send({ roll_number: freshRoll, answers: [0, 2] });
+    lastStatus = res.status;
+  }
+  assert.equal(lastStatus, 429);
+  db.close();
+});
+
 test('POST /api/exams requires auth', async () => {
   const db = createDb(':memory:');
   const app = createApp(db);
