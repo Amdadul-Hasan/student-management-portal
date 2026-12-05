@@ -48,9 +48,15 @@ describe('POST /api/exams', () => {
     const data = expectSuccess(await t.admin.post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions, ...openWindow() }), 201);
     expect(data).toMatchObject({ title: 'Quiz 1' });
     expect(typeof data.id).toBe('number');
-    expect(data.share_token).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(data.share_token).toBe('quiz-1');
     const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: data.id });
     expect(JSON.parse(stored.questions)).toEqual(sampleQuestions);
+  });
+
+  it('builds a readable share token from the title, unique across exams', async () => {
+    expect((await createExam(sampleQuestions, 'Lab Quiz #2: Docker!')).share_token).toBe('lab-quiz-2-docker');
+    expect((await createExam(sampleQuestions, 'lab quiz 2 docker')).share_token).toBe('lab-quiz-2-docker-2');
+    expect((await createExam(sampleQuestions, 'কুইজ')).share_token).toMatch(/^[A-Za-z0-9_-]{16}$/);
   });
 
   describe('rejects invalid questions with 400', () => {

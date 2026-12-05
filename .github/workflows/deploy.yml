@@ -17,8 +17,10 @@ jobs:
       #   VPS_HOST     server IP or hostname
       #   VPS_USER     SSH user
       #   VPS_SSH_KEY  private key whose public key is in the user's ~/.ssh/authorized_keys
-      #   APP_DIR      absolute path of the repo clone on the server (tracking develop)
+      #   APP_DIR      absolute path on the server to deploy into (created if missing)
       #   API_ENV      full contents of backend/.env (see backend/.env.example)
+      - uses: actions/checkout@v4
+
       - name: Set up SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -28,6 +30,23 @@ jobs:
           echo "$VPS_SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      # The runner pushes the code, so the server needs no git clone or GitHub access.
+      # --delete keeps removed files (e.g. old migrations, which are loaded by glob) from lingering;
+      # the excludes protect server-only files from it. '*.sqlite*' matches at any depth, so the
+      # database (and its -wal/-shm files) survives even when DB_PATH points inside APP_DIR.
+      - name: Upload code
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          APP_DIR: ${{ secrets.APP_DIR }}
+        run: |
+          rsync -az --delete \
+            --exclude .git --exclude node_modules --exclude frontend/dist \
+            --exclude backend/.env --exclude '*.sqlite*' \
+            -e "ssh -i ~/.ssh/id_deploy" \
+            --rsync-path "mkdir -p '$APP_DIR' && rsync" \
+            ./ "$VPS_USER@$VPS_HOST:$APP_DIR/"
 
       # Rewritten on every deploy, so API_ENV is the source of truth.
       - name: Write backend env
@@ -40,9 +59,10 @@ jobs:
           printf '%s\n' "$API_ENV" | ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" \
             "umask 077 && cat > '$APP_DIR/backend/.env'"
 
+      # npm ci runs on the server because better-sqlite3 is a native module.
       # Migrations run on app start (backend/src/db.ts), so there is no separate migrate step.
-      # git pull --ff-only fails instead of overwriting if the server clone has diverged.
-      - name: Pull, build and reload
+      # startOrReload starts the app on the first deploy and reloads it after that.
+      - name: Install, build and reload
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -51,9 +71,6 @@ jobs:
           ssh -i ~/.ssh/id_deploy "$VPS_USER@$VPS_HOST" bash -s -- "$APP_DIR" <<'SCRIPT'
           set -euo pipefail
           cd "$1"
-          git fetch origin develop
-          git checkout develop
-          git pull --ff-only origin develop
           npm ci
           npm run build
           pm2 startOrReload ecosystem.config.js

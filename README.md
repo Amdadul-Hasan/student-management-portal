@@ -68,4 +68,5 @@ Prerequisites:
    ```
    gh secret set API_ENV < backend/.env.production
    ```
-3. A clone of the repo on `develop` at `APP_DIR` on the server.
+3. Node, npm, PM2 and rsync installed on the server. The workflow uploads the
+   code to `APP_DIR` itself, so no clone is needed there.

@@ -1,0 +1,9 @@
+{
+  "name": "pr-grader",
+  "private": true,
+  "type": "module",
+  "description": "Grades student pull requests with the Claude Agent SDK. Run by .github/workflows/grade-pr.yml.",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337"
+  }
+}
