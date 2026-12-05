@@ -46,14 +46,26 @@ npm run test:e2e    # playwright, headless (needs `npx playwright install chromi
    environments.
 2. From the repo root: `npm install` (the backend runs TypeScript via `tsx`, a
    dev dependency, so do not use `--production`).
-3. `npm run build -w portal-frontend` (outputs `frontend/dist`)
-4. From the repo root: `pm2 start ecosystem.config.js`. This app must run as
-   a single PM2 instance — see the comment in `ecosystem.config.js`.
-5. Copy `nginx.conf.example` to your Nginx sites-available, update `server_name`
-   and the `root` path, then reload Nginx.
+3. `npm run build` (outputs `frontend/dist`, which the backend serves)
+4. From the repo root: `pm2 start ecosystem.config.js`. One PM2 process serves
+   both the API and the frontend. It must run as a single instance, see the
+   comment in `ecosystem.config.js`.
+5. Copy `nginx.conf.example` to your Nginx sites-available, update `server_name`,
+   then reload Nginx.
 6. Point DNS at the VPS and set up SSL (e.g. via `certbot --nginx`) **before**
    trying to log in. The admin login session cookie is `secure: true` in
    production, so it is only ever stored by the browser over HTTPS — over
    plain HTTP, login will appear to succeed but the session will never
    stick, and you'll be bounced straight back to `/login`. See the comment
    at the top of `nginx.conf.example` for details.
+
+Pushes to `develop` deploy automatically via `.github/workflows/deploy.yml`.
+Prerequisites:
+
+1. Repository secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` and `APP_DIR`.
+2. Repository secret `API_ENV`, holding the full backend env file. It is
+   written to the server as-is on every deploy. To set or update it:
+   ```
+   gh secret set API_ENV < backend/.env.production
+   ```
+3. A clone of the repo on `develop` at `APP_DIR` on the server.

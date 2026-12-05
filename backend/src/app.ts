@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import session from 'express-session';
 import type { DataSource } from 'typeorm';
@@ -27,6 +29,10 @@ import startExam from './routes/exams/start';
 import submitExam from './routes/exams/submit';
 import getDashboard from './routes/dashboard/get';
 import { SqliteSessionStore } from './util/session-store';
+
+// Built React app (`npm run build`). Absent in dev and tests, where Vite serves the frontend.
+const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
+const hasFrontendBuild = fs.existsSync(FRONTEND_DIST);
 
 const MIN_SESSION_SECRET_LENGTH = 16;
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -78,6 +84,9 @@ export function createApp(db: DataSource): Express {
   app.locals.db = db;
   app.set('trust proxy', 1);
   app.use(express.json());
+
+  // Before the session middleware, so static assets don't touch the session store.
+  if (hasFrontendBuild) app.use(express.static(FRONTEND_DIST));
 
   app.use(session({
     secret: resolveSessionSecret(),
@@ -131,6 +140,14 @@ export function createApp(db: DataSource): Express {
   app.use('/api', (_req, res) => {
     createReply(res, 404, { error: 'Not found' });
   });
+
+  // SPA fallback: client-side routes like /exams/abc get index.html. Registered after
+  // the /api 404 handler so unknown API paths never return HTML.
+  if (hasFrontendBuild) {
+    app.get('/{*splat}', (_req, res) => {
+      res.sendFile(path.join(FRONTEND_DIST, 'index.html'));
+    });
+  }
 
   app.use(errorHandler);
 

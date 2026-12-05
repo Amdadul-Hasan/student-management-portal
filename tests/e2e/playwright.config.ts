@@ -26,7 +26,7 @@ export default defineConfig({
   webServer: [
     {
       // Fresh DB on every start: remove the old files before the backend opens them.
-      command: `mkdir -p "${TMP_DIR}" && rm -f "${DB_FILE}" "${DB_FILE}-wal" "${DB_FILE}-shm" && npx tsx src/server.ts`,
+      command: `npx tsx "${path.join(__dirname, 'reset-db.ts')}" && npx tsx src/server.ts`,
       cwd: path.join(root, 'backend'),
       url: `${API_URL}/api/health`,
       reuseExistingServer: false,

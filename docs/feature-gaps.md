@@ -78,43 +78,18 @@ Suggested to bring the issue count close to the number of contributors (around 1
 
 ### Security (Lab 7)
 
-- XSS, CSRF, and SQL injection review per route group, with a short findings note and fixes.
 - Input validation gaps per route group.
-- Audit log of grade and attendance edits (who changed what, when).
 
-### Caching and performance (Lab 6)
 
-- HTTP cache headers for static frontend assets.
-- Server-side caching of dashboard queries.
-- Apache Bench report before and after a caching change.
+### Logging
 
-### DevOps (Lab 4, Lab 5)
+- Structured request logging with winston
 
-- Dockerfile and docker-compose for local development.
-- GitHub Actions workflow for lint and tests on pull requests.
-- Sample Nginx reverse proxy config.
-- Structured request logging.
-
-### Message queues (Lab 7)
-
-- Email notifications sent through a job queue: exam published, deadline reminder, low-attendance warning (one issue each).
 
 ### Scale for 140+ students
 
 - Pagination, search, and filters on student, session, and submission lists (one issue each).
-- Bulk CSV import validation with a per-row error report.
 
-### UX and accessibility
-
-- Mobile layout for attendance marking.
-- Empty and loading states per page.
-- Accessibility fixes per page: form labels, keyboard navigation, color contrast.
-
-### Documentation
-
-- OpenAPI spec per route group.
-- Local setup guide.
-- Contributor guide: branch naming, PR template, definition of done.
 
 ### Seed data
 

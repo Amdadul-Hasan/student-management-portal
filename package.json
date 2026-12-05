@@ -8,7 +8,7 @@
     "shared"
   ],
   "scripts": {
-    "dev": "npm run dev:backend & npm run dev:frontend & wait",
+    "dev": "concurrently -n api,web npm:dev:backend npm:dev:frontend",
     "dev:backend": "npm run dev -w portal-backend",
     "dev:frontend": "npm run dev -w portal-frontend",
     "start:backend": "npm run start -w portal-backend",
@@ -33,6 +33,7 @@
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
     "@types/supertest": "^7.2.1",
+    "concurrently": "^9.2.5",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
