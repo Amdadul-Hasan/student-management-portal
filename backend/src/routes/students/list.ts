@@ -1,19 +1,19 @@
 import { Router } from 'express';
-import type { Knex } from 'knex';
-import { createReply, type Student } from 'portal-shared';
+import { createReply, type Section, type Student } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
+import { StudentEntity } from '../../schemas';
 
-export default function list(db: Knex): Router {
-  const router = Router();
+const router = Router();
 
-  router.get('/students', requireAdmin, async (req, res) => {
-    const { section } = req.query;
-    const rows: Student[] = typeof section === 'string' && section
-      ? await db('students').where({ section }).orderBy('roll_number')
-      : await db('students').orderBy([{ column: 'section' }, { column: 'roll_number' }]);
+router.get('/students', requireAdmin, async (req, res) => {
+  const { db } = req.app.locals;
+  const { section } = req.query;
+  const students = db.getRepository(StudentEntity);
+  const rows: Student[] = typeof section === 'string' && section
+    ? await students.find({ where: { section: section as Section }, order: { roll_number: 'ASC' } })
+    : await students.find({ order: { section: 'ASC', roll_number: 'ASC' } });
 
-    return createReply(res, 200, { data: rows });
-  });
+  return createReply(res, 200, { data: rows });
+});
 
-  return router;
-}
+export default router;

@@ -1,14 +1,31 @@
-import type { Knex } from 'knex';
-import { SECTIONS } from 'portal-shared';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { SECTIONS, type Section } from 'portal-shared';
 
-export async function createSessionsTable(db: Knex): Promise<void> {
-  if (await db.schema.hasTable('sessions')) return;
-  await db.schema.createTable('sessions', (t) => {
-    t.integer('id').primary();
-    t.enu('section', [...SECTIONS]).notNullable();
-    t.integer('max_marks').notNullable();
-    t.enu('status', ['active', 'closed']).notNullable().defaultTo('active');
-    t.dateTime('started_at').notNullable().defaultTo(db.fn.now());
-    t.dateTime('closed_at');
-  });
+// Timestamps are 'text' so rows keep the 'YYYY-MM-DD HH:MM:SS' string SQLite stores.
+// A 'datetime' column would come back as a Date and change the API output.
+@Entity('sessions')
+export class SessionEntity {
+  @PrimaryGeneratedColumn({ type: 'integer' })
+  id!: number;
+
+  @Column({ type: 'simple-enum', enum: [...SECTIONS] })
+  section!: Section;
+
+  @Column({ type: 'text', nullable: true })
+  name!: string | null;
+
+  @Column({ type: 'integer' })
+  max_marks!: number;
+
+  @Column({ type: 'simple-enum', enum: ['active', 'closed'], default: 'active' })
+  status!: 'active' | 'closed';
+
+  @Column({ type: 'text', default: () => 'CURRENT_TIMESTAMP' })
+  started_at!: string;
+
+  @Column({ type: 'text', nullable: true })
+  closed_at!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  expires_at!: string | null;
 }

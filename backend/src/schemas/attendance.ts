@@ -1,12 +1,27 @@
-import type { Knex } from 'knex';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { SessionEntity } from './sessions';
+import { StudentEntity } from './students';
 
-export async function createAttendanceTable(db: Knex): Promise<void> {
-  if (await db.schema.hasTable('attendance')) return;
-  await db.schema.createTable('attendance', (t) => {
-    t.integer('id').primary();
-    t.integer('session_id').notNullable().references('id').inTable('sessions');
-    t.integer('student_id').notNullable().references('id').inTable('students');
-    t.dateTime('marked_at').notNullable().defaultTo(db.fn.now());
-    t.unique(['session_id', 'student_id']);
-  });
+@Entity('attendance')
+@Unique(['session_id', 'student_id'])
+export class AttendanceEntity {
+  @PrimaryGeneratedColumn({ type: 'integer' })
+  id!: number;
+
+  @Column({ type: 'integer' })
+  session_id!: number;
+
+  @Column({ type: 'integer' })
+  student_id!: number;
+
+  @Column({ type: 'text', default: () => 'CURRENT_TIMESTAMP' })
+  marked_at!: string;
+
+  @ManyToOne(() => SessionEntity)
+  @JoinColumn({ name: 'session_id' })
+  session?: SessionEntity;
+
+  @ManyToOne(() => StudentEntity)
+  @JoinColumn({ name: 'student_id' })
+  student?: StudentEntity;
 }

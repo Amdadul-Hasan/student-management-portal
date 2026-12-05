@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradeSubmission, type Question } from 'portal-shared';
+import { attendanceMarks, gradeSubmission, type Question } from 'portal-shared';
 
 const questions: Question[] = [
   { question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
@@ -49,5 +49,24 @@ describe('gradeSubmission', () => {
       maxScore: 1.5,
     });
     expect(gradeSubmission([], [0])).toEqual({ score: 0, maxScore: 0 });
+  });
+});
+
+describe('attendanceMarks', () => {
+  it('gives full marks inside the 30 minute buffer, edge included', () => {
+    expect(attendanceMarks(10, 0)).toBe(10);
+    expect(attendanceMarks(10, 30)).toBe(10);
+  });
+
+  it('takes 10% of max marks for each started 10 minutes past the buffer', () => {
+    expect(attendanceMarks(10, 31)).toBe(9);
+    expect(attendanceMarks(10, 40)).toBe(9);
+    expect(attendanceMarks(10, 41)).toBe(8);
+    expect(attendanceMarks(15, 45)).toBe(12);
+  });
+
+  it('never goes below 0', () => {
+    expect(attendanceMarks(10, 130)).toBe(0);
+    expect(attendanceMarks(10, 600)).toBe(0);
   });
 });

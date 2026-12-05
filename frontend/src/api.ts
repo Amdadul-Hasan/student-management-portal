@@ -19,6 +19,7 @@ import type {
   Student,
   StudentInput,
   StudentUpdateInput,
+  StartExamResult,
   SubmitExamResult,
 } from 'portal-shared';
 
@@ -57,6 +58,8 @@ export const api = {
     request<MarkAttendanceResult>('/attendance/mark', { method: 'POST', body: { roll_number } }),
 
   getExamPublic: (token: string) => request<ExamPublic>(`/exams/${token}`),
+  startExam: (token: string, roll_number: string) =>
+    request<StartExamResult>(`/exams/${token}/start`, { method: 'POST', body: { roll_number } }),
   // answers has null for unanswered questions; the backend validates them.
   submitExam: (token: string, roll_number: string, answers: (number | null)[]) =>
     request<SubmitExamResult>(`/exams/${token}/submit`, { method: 'POST', body: { roll_number, answers } }),
@@ -69,14 +72,14 @@ export const api = {
   bulkAddStudents: (students: StudentInput[]) =>
     request<BulkCreateStudentsResult>('/students/bulk', { method: 'POST', body: { students } }),
 
-  startSession: (section: Section, max_marks: number) =>
-    request<CreateSessionResult>('/sessions', { method: 'POST', body: { section, max_marks } }),
+  startSession: (section: Section, max_marks: number, expires_at?: string, name?: string) =>
+    request<CreateSessionResult>('/sessions', { method: 'POST', body: { section, name, max_marks, expires_at } }),
   closeSession: (id: number) => request<OkResult>(`/sessions/${id}/close`, { method: 'PATCH' }),
   getSessions: () => request<SessionListItem[]>('/sessions'),
   getSession: (id: number) => request<SessionDetail>(`/sessions/${id}`),
 
-  createExam: (title: string, questions: Question[]) =>
-    request<CreateExamResult>('/exams', { method: 'POST', body: { title, questions } }),
+  createExam: (title: string, questions: Question[], starts_at: string, ends_at: string, story: string | null) =>
+    request<CreateExamResult>('/exams', { method: 'POST', body: { title, questions, starts_at, ends_at, story } }),
   getExams: () => request<ExamListItem[]>('/exams'),
   getExamSubmissions: (id: number) => request<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
 

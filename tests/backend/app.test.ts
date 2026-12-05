@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { Response } from 'supertest';
-import type { Knex } from 'knex';
+import type { DataSource } from 'typeorm';
 import { createDb } from '../../backend/src/db';
 import { createApp } from '../../backend/src/app';
-import { ADMIN, expectFailure, expectSuccess } from './helpers';
+import { ADMIN, expectFailure, expectSuccess, insertStudent } from './helpers';
 
-let db: Knex;
+let db: DataSource;
 beforeEach(async () => {
   db = await createDb(':memory:');
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  await db.destroy();
+  if (db.isInitialized) await db.destroy();
 });
 
 const STRONG_SECRET = 'a-sufficiently-long-production-secret';
@@ -139,16 +139,16 @@ describe('response envelope on every failure', () => {
     await db.destroy();
     const res = await agent.get('/api/students');
     expectFailure(res, 500, 'Internal server error');
-    expect(res.text).not.toMatch(/destroy|knex|Error:/i);
+    expect(res.text).not.toMatch(/destroy|typeorm|Error:/i);
     expect(spy).toHaveBeenCalled();
-    // afterEach destroys the db again, which is a no-op for an already destroyed knex
+    // afterEach only destroys the db if it is still initialized
   });
 
   it('every non-2xx response uses the failure envelope', async () => {
     const app = createApp(db);
     const agent = request.agent(app);
     await agent.post('/api/login').send(ADMIN);
-    await db('students').insert({ roll_number: '1', name: 'A', section: 'A1' });
+    await insertStudent(db, '1');
 
     const cases: [string, PromiseLike<Response>][] = [
       ['401 admin route without session', request(app).get('/api/students')],
@@ -182,5 +182,29 @@ describe('response envelope on every failure', () => {
       expect(Object.keys(res.body).sort()).toEqual(['data', 'error', 'success']);
       expectSuccess(res);
     }
+  });
+});
+
+describe('login session persistence', () => {
+  it('keeps the admin logged in after a restart (new app, same db)', async () => {
+    const login = await request(createApp(db)).post('/api/login').send(ADMIN);
+    expect(login.status).toBe(200);
+
+    const cookie = login.headers['set-cookie'];
+    expect(String(cookie)).toMatch(/Expires=/);
+
+    const restarted = createApp(db);
+    const me = await request(restarted).get('/api/me').set('Cookie', cookie);
+    expect(expectSuccess(me)).toEqual({ is_admin: true });
+  });
+
+  it('forgets the session after logout', async () => {
+    const app = createApp(db);
+    const login = await request(app).post('/api/login').send(ADMIN);
+    const cookie = login.headers['set-cookie'];
+    await request(app).post('/api/logout').set('Cookie', cookie);
+
+    const me = await request(createApp(db)).get('/api/me').set('Cookie', cookie);
+    expect(expectSuccess(me)).toEqual({ is_admin: false });
   });
 });

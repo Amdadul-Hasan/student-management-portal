@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { expectFailure, expectSuccess, insertStudent, useTestApp } from '../helpers';
+import { binary, expectFailure, expectSuccess, insertStudent, readXlsx, useTestApp, insertRow } from '../helpers';
+import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../../backend/src/schemas';
 
 const t = useTestApp();
 
@@ -12,11 +13,15 @@ const sampleQuestions = [
 // The per-roll limiter (5/min per roll_number) lives for the whole file, so every
 // test that submits uses its own roll number. Requests with no roll_number share one
 // ip-keyed bucket, so at most 5 of those are sent in this file.
+const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+// open now, closes in an hour
+const openWindow = () => ({ starts_at: minutesFromNow(-1), ends_at: minutesFromNow(60) });
+
 let rollCounter = 0;
 const nextRoll = () => `roll-${++rollCounter}`;
 
 async function createExam(questions: unknown = sampleQuestions, title = 'Quiz 1') {
-  return expectSuccess(await t.admin.post('/api/exams').send({ title, questions }), 201) as {
+  return expectSuccess(await t.admin.post('/api/exams').send({ title, questions, ...openWindow() }), 201) as {
     id: number;
     title: string;
     share_token: string;
@@ -32,6 +37,7 @@ describe('exams auth', () => {
       request(t.app).post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions }),
       request(t.app).get('/api/exams'),
       request(t.app).get(`/api/exams/${exam.id}/submissions`),
+      request(t.app).get(`/api/exams/${exam.id}/export`),
     ];
     for (const res of await Promise.all(calls)) expectFailure(res, 401, 'Not authenticated');
   });
@@ -39,18 +45,18 @@ describe('exams auth', () => {
 
 describe('POST /api/exams', () => {
   it('creates an exam and returns a share token', async () => {
-    const data = expectSuccess(await t.admin.post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions }), 201);
+    const data = expectSuccess(await t.admin.post('/api/exams').send({ title: 'Quiz 1', questions: sampleQuestions, ...openWindow() }), 201);
     expect(data).toMatchObject({ title: 'Quiz 1' });
     expect(typeof data.id).toBe('number');
     expect(data.share_token).toMatch(/^[A-Za-z0-9_-]{16}$/);
-    const stored = await t.db('exams').where({ id: data.id }).first();
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: data.id });
     expect(JSON.parse(stored.questions)).toEqual(sampleQuestions);
   });
 
   describe('rejects invalid questions with 400', () => {
     const bad = async (questions: unknown, message: RegExp | string) => {
-      expectFailure(await t.admin.post('/api/exams').send({ title: 'Bad Quiz', questions }), 400, message);
-      expect(await t.db('exams').count({ n: '*' })).toEqual([{ n: 0 }]);
+      expectFailure(await t.admin.post('/api/exams').send({ title: 'Bad Quiz', questions, ...openWindow() }), 400, message);
+      expect(await t.db.getRepository(ExamEntity).count()).toBe(0);
     };
 
     it('an empty array', () => bad([], 'questions must be a non-empty array'));
@@ -72,16 +78,16 @@ describe('POST /api/exams', () => {
   });
 
   it('rejects a missing title or missing questions', async () => {
-    expectFailure(await t.admin.post('/api/exams').send({ questions: sampleQuestions }), 400, 'title is required');
-    expectFailure(await t.admin.post('/api/exams').send({ title: '', questions: sampleQuestions }), 400, 'title is required');
-    expectFailure(await t.admin.post('/api/exams').send({ title: 'Quiz' }), 400, 'questions must be a non-empty array');
+    expectFailure(await t.admin.post('/api/exams').send({ questions: sampleQuestions, ...openWindow() }), 400, 'title is required');
+    expectFailure(await t.admin.post('/api/exams').send({ title: '', questions: sampleQuestions, ...openWindow() }), 400, 'title is required');
+    expectFailure(await t.admin.post('/api/exams').send({ title: 'Quiz', ...openWindow() }), 400, 'questions must be a non-empty array');
     expectFailure(await t.admin.post('/api/exams'), 400);
   });
 
   it('keeps extra question fields and does not trim stored text', async () => {
     const q = [{ question: ' Q1 ', options: ['A', ''], answer: 1, marks: 1.5, note: 'extra' }];
     const exam = await createExam(q);
-    const stored = await t.db('exams').where({ id: exam.id }).first();
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
     expect(JSON.parse(stored.questions)).toEqual(q);
   });
 });
@@ -89,11 +95,11 @@ describe('POST /api/exams', () => {
 describe('GET /api/exams', () => {
   it('lists exams with submission counts, newest first', async () => {
     await insertStudent(t.db, nextRoll());
-    await t.db('exams').insert({ title: 'Old', questions: '[]', share_token: 't-old', created_at: '2020-01-01 00:00:00' });
-    await t.db('exams').insert({ title: 'New', questions: '[]', share_token: 't-new', created_at: '2024-01-01 00:00:00' });
-    const old = await t.db('exams').where({ share_token: 't-old' }).first();
-    const student = await t.db('students').first();
-    await t.db('exam_submissions').insert({ exam_id: old.id, student_id: student.id, answers: '[]', score: 0 });
+    await insertRow(t.db, ExamEntity, { title: 'Old', questions: '[]', share_token: 't-old', created_at: '2020-01-01 00:00:00' });
+    await insertRow(t.db, ExamEntity, { title: 'New', questions: '[]', share_token: 't-new', created_at: '2024-01-01 00:00:00' });
+    const old = await t.db.getRepository(ExamEntity).findOneByOrFail({ share_token: 't-old' });
+    const student = await t.db.getRepository(StudentEntity).findOneByOrFail({});
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: old.id, student_id: student.id, answers: '[]', score: 0 });
 
     const data = expectSuccess(await t.admin.get('/api/exams'));
     expect(data.map((e: { title: string }) => e.title)).toEqual(['New', 'Old']);
@@ -124,6 +130,10 @@ describe('GET /api/exams/:id/submissions', () => {
     expect(typeof second.submitted_at).toBe('string');
   });
 
+  it('returns 404 for a non-numeric exam id', async () => {
+    expectFailure(await t.admin.get('/api/exams/abc/submissions'), 404, 'Exam not found');
+  });
+
   it('returns an empty list for an exam with no submissions', async () => {
     const exam = await createExam();
     expect(expectSuccess(await t.admin.get(`/api/exams/${exam.id}/submissions`))).toEqual([]);
@@ -131,6 +141,35 @@ describe('GET /api/exams/:id/submissions', () => {
 
   it('returns 404 for an unknown exam', async () => {
     expectFailure(await t.admin.get('/api/exams/999/submissions'), 404, 'Exam not found');
+  });
+});
+
+describe('GET /api/exams/:id/export', () => {
+  it('downloads roll, marks, total, submittedAt sorted by roll number', async () => {
+    const exam = await createExam();
+    const rolls = ['12313', '2'];
+
+    for (const roll of rolls) await insertStudent(t.db, roll, 'A1', `S${roll}`);
+
+    await submit(exam.share_token, { roll_number: '12313', answers: [0, 2] });
+    await submit(exam.share_token, { roll_number: '2', answers: [1, 1] });
+
+    const res = await t.admin.get(`/api/exams/${exam.id}/export`).buffer(true).parse(binary);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml.sheet');
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="exam-\d+-submissions\.xlsx"/);
+
+    const [header, first, second] = readXlsx(res.body);
+
+    expect(header).toEqual(['roll', 'marks', 'total', 'submittedAt']);
+    expect(first.slice(0, 3)).toEqual(['2', 0, 5]);
+    expect(second.slice(0, 3)).toEqual(['12313', 5, 5]);
+    expect(String(second[3])).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it('returns 404 for an unknown exam', async () => {
+    expectFailure(await t.admin.get('/api/exams/999/export'), 404, 'Exam not found');
   });
 });
 
@@ -158,7 +197,7 @@ describe('POST /api/exams/:token/submit (public)', () => {
     const exam = await createExam();
     const data = expectSuccess(await submit(exam.share_token, { roll_number: roll, answers: [0, 2] }));
     expect(data).toEqual({ score: 5, max_score: 5 });
-    const stored = await t.db('exam_submissions').first();
+    const stored = await t.db.getRepository(ExamSubmissionEntity).findOneByOrFail({});
     expect(stored).toMatchObject({ exam_id: exam.id, score: 5, answers: '[0,2]' });
   });
 
@@ -177,7 +216,7 @@ describe('POST /api/exams/:token/submit (public)', () => {
     const exam = await createExam();
     expect(expectSuccess(await submit(exam.share_token, { roll_number: r1 }))).toEqual({ score: 0, max_score: 5 });
     expect(expectSuccess(await submit(exam.share_token, { roll_number: r2, answers: null }))).toEqual({ score: 0, max_score: 5 });
-    expect(await t.db('exam_submissions').pluck('answers')).toEqual(['[]', '[]']);
+    expect((await t.db.getRepository(ExamSubmissionEntity).find({ order: { id: 'ASC' } })).map((s) => s.answers)).toEqual(['[]', '[]']);
   });
 
   it('accepts a numeric roll_number', async () => {
@@ -202,7 +241,7 @@ describe('POST /api/exams/:token/submit (public)', () => {
 
     // A row landing in exam_submissions behind the route's back: the route must answer 409,
     // never a 500 from the UNIQUE (exam_id, student_id) constraint.
-    await t.db('exam_submissions').insert({ exam_id: exam.id, student_id: studentId, answers: '[0,2]', score: 5 });
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: exam.id, student_id: studentId, answers: '[0,2]', score: 5 });
 
     const res = await submit(exam.share_token, { roll_number: roll, answers: [0, 2] });
     expectFailure(res, 409, "You've already submitted this exam");
@@ -224,7 +263,7 @@ describe('POST /api/exams/:token/submit (public)', () => {
     await insertStudent(t.db, roll);
     expectFailure(await submit(exam.share_token, { roll_number: roll, answers: 'abc' }), 400);
     expectFailure(await submit(exam.share_token, { roll_number: roll, answers: [0.5] }), 400);
-    expect(await t.db('exam_submissions').count({ n: '*' })).toEqual([{ n: 0 }]);
+    expect(await t.db.getRepository(ExamSubmissionEntity).count()).toBe(0);
   });
 
   it('accepts numeric-string answers (Joi coerces them) but they never score', async () => {
@@ -255,5 +294,108 @@ describe('POST /api/exams/:token/submit (public)', () => {
     let last;
     for (let i = 0; i < 10; i++) last = await submit(exam.share_token, { roll_number: roll, answers: [0, 2] });
     expectFailure(last!, 429, 'Too many requests, please try again shortly');
+  });
+});
+
+describe('exam story', () => {
+  const createStoryExam = (story: unknown) =>
+    t.admin.post('/api/exams').send({ title: 'Story', questions: sampleQuestions, story, ...openWindow() });
+  const getPublic = async (token: string) => expectSuccess(await request(t.app).get(`/api/exams/${token}`));
+
+  it('stores the story and returns it publicly; missing or blank stories return null', async () => {
+    const withStory = expectSuccess(await createStoryExam('# Intro\n\nRead **carefully**.'), 201);
+    expect((await getPublic(withStory.share_token)).story).toBe('# Intro\n\nRead **carefully**.');
+
+    const blank = expectSuccess(await createStoryExam('   '), 201);
+    expect((await getPublic(blank.share_token)).story).toBeNull();
+
+    const none = await createExam();
+    expect((await getPublic(none.share_token)).story).toBeNull();
+  });
+
+  it('rejects a non-string story', async () => {
+    expectFailure(await createStoryExam(123), 400, /story/);
+  });
+});
+
+describe('exam window', () => {
+  const createWindowExam = (starts_at: unknown, ends_at: unknown) =>
+    t.admin.post('/api/exams').send({ title: 'Windowed', questions: sampleQuestions, starts_at, ends_at });
+  const start = (token: string, roll_number: string) => request(t.app).post(`/api/exams/${token}/start`).send({ roll_number });
+  const getPublic = (token: string) => request(t.app).get(`/api/exams/${token}`);
+
+  it('stores the window as UTC and returns it in the list and publicly', async () => {
+    const exam = expectSuccess(await createWindowExam('2030-01-01T10:00:00+06:00', '2030-01-01T11:00:00+06:00'), 201);
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
+    expect(stored).toMatchObject({ starts_at: '2030-01-01T04:00:00.000Z', ends_at: '2030-01-01T05:00:00.000Z' });
+    expect(expectSuccess(await getPublic(exam.share_token))).toMatchObject({ starts_at: stored.starts_at, ends_at: stored.ends_at });
+    expect(expectSuccess(await t.admin.get('/api/exams'))[0]).toMatchObject({ starts_at: stored.starts_at, ends_at: stored.ends_at });
+  });
+
+  it('rejects missing or invalid times, and an end that is not after the start', async () => {
+    expectFailure(await createWindowExam(undefined, minutesFromNow(60)), 400, 'starts_at must be an ISO 8601 date-time');
+    expectFailure(await createWindowExam(minutesFromNow(0), 'tomorrow'), 400, 'ends_at must be an ISO 8601 date-time');
+    expectFailure(await createWindowExam(minutesFromNow(0), 123), 400, 'ends_at must be an ISO 8601 date-time');
+    const at = minutesFromNow(30);
+    expectFailure(await createWindowExam(at, at), 400, 'ends_at must be after starts_at');
+    expectFailure(await createWindowExam(at, minutesFromNow(10)), 400, 'ends_at must be after starts_at');
+    expect(await t.db.getRepository(ExamEntity).count()).toBe(0);
+  });
+
+  it('hides questions and story until the exam opens, and refuses start and submit', async () => {
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    const exam = expectSuccess(await t.admin.post('/api/exams').send({
+      title: 'Later', questions: sampleQuestions, story: '# Secret', starts_at: minutesFromNow(30), ends_at: minutesFromNow(90),
+    }), 201);
+
+    expect(expectSuccess(await getPublic(exam.share_token))).toMatchObject({ title: 'Later', questions: [], story: null });
+    expectFailure(await start(exam.share_token, roll), 403, 'This exam has not started yet');
+    expectFailure(await submit(exam.share_token, { roll_number: roll, answers: [0, 2] }), 403, 'This exam has not started yet');
+    expect(await t.db.getRepository(ExamSubmissionEntity).count()).toBe(0);
+  });
+
+  it('start returns the seconds until the exam closes', async () => {
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    const exam = expectSuccess(await createWindowExam(minutesFromNow(-5), minutesFromNow(30)), 201);
+    const { remaining_seconds } = expectSuccess(await start(exam.share_token, roll));
+    expect(remaining_seconds).toBeGreaterThan(30 * 60 - 5);
+    expect(remaining_seconds).toBeLessThanOrEqual(30 * 60);
+  });
+
+  it('start rejects unknown exams, unknown rolls, students who already submitted, and closed exams', async () => {
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    const exam = await createExam();
+    expectFailure(await start('nope', roll), 404, 'Exam not found');
+    expectFailure(await start(exam.share_token, nextRoll()), 404, 'Roll number not found');
+    expectSuccess(await submit(exam.share_token, { roll_number: roll, answers: [0, 2] }));
+    expectFailure(await start(exam.share_token, roll), 409, "You've already submitted this exam");
+
+    const other = nextRoll();
+    await insertStudent(t.db, other);
+    const closed = expectSuccess(await createWindowExam(minutesFromNow(-60), minutesFromNow(-1)), 201);
+    expectFailure(await start(closed.share_token, other), 403, 'This exam has ended');
+  });
+
+  it('accepts a submit within the grace period after closing and rejects one after it', async () => {
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    // 30s past the close is inside the 60s grace; 2 minutes past is not
+    const inGrace = expectSuccess(await createWindowExam(minutesFromNow(-60), minutesFromNow(-0.5)), 201);
+    const late = expectSuccess(await createWindowExam(minutesFromNow(-60), minutesFromNow(-2)), 201);
+
+    expectSuccess(await submit(inGrace.share_token, { roll_number: roll, answers: [0, 2] }));
+    expectFailure(await submit(late.share_token, { roll_number: roll, answers: [0, 2] }), 403, 'Time is up for this exam');
+    expect(await t.db.getRepository(ExamSubmissionEntity).count()).toBe(1);
+  });
+
+  it('exams from before the window existed (null times) stay open', async () => {
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    await insertRow(t.db, ExamEntity, { title: 'Legacy', questions: JSON.stringify(sampleQuestions), share_token: 't-legacy' });
+    expect(expectSuccess(await start('t-legacy', roll))).toEqual({ remaining_seconds: null });
+    expect(expectSuccess(await submit('t-legacy', { roll_number: roll, answers: [0, 2] }))).toEqual({ score: 5, max_score: 5 });
   });
 });

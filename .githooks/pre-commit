@@ -1,0 +1,15 @@
+#!/bin/sh
+# Branch must be <type>/DEV-<github issue number>, e.g. feature/DEV-42.
+branch=$(git symbolic-ref --short HEAD 2>/dev/null) || exit 0 # detached HEAD (rebase etc.)
+
+case "$branch" in
+  main | master | develop) exit 0 ;;
+esac
+
+if ! echo "$branch" | grep -Eq '^(feature|bug|hotfix|infra|chore|docs|refactor|test)/DEV-[0-9]+$'; then
+  echo "Invalid branch name: $branch"
+  echo "Expected <type>/DEV-<issue>, e.g. feature/DEV-42"
+  echo "Types: feature, bug, hotfix, infra, chore, docs, refactor, test"
+  echo "Rename with: git branch -m <type>/DEV-<issue>"
+  exit 1
+fi

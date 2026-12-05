@@ -14,6 +14,11 @@ export interface ExamRow {
   id: number;
   title: string;
   questions: string;
+  // ISO 8601 UTC; null only on exams created before the window existed, meaning open on that side
+  starts_at: string | null;
+  ends_at: string | null;
+  // markdown; null when the exam has no story
+  story: string | null;
   share_token: string;
   created_at: string;
 }
@@ -27,6 +32,11 @@ export interface Exam extends Omit<ExamRow, 'questions'> {
 export interface ExamInput {
   title: string;
   questions: Question[];
+  // ISO 8601 date-times; ends_at must be after starts_at
+  starts_at: string;
+  ends_at: string;
+  // markdown; omit, null or blank for no story
+  story?: string | null;
 }
 
 // POST /exams (201)
@@ -40,6 +50,8 @@ export interface CreateExamResult {
 export interface ExamListItem {
   id: number;
   title: string;
+  starts_at: string | null;
+  ends_at: string | null;
   share_token: string;
   created_at: string;
   submission_count: number;
@@ -48,7 +60,21 @@ export interface ExamListItem {
 // GET /exams/:token (public)
 export interface ExamPublic {
   title: string;
+  // empty until the exam opens
   questions: PublicQuestion[];
+  starts_at: string | null;
+  ends_at: string | null;
+  story: string | null;
+}
+
+// Body of POST /exams/:token/start.
+export interface StartExamInput {
+  roll_number: string;
+}
+
+// POST /exams/:token/start. remaining_seconds until the exam closes, computed on the server (student clocks can be off); null when it never closes.
+export interface StartExamResult {
+  remaining_seconds: number | null;
 }
 
 // Row of the exam_submissions table (answers is stored as JSON text).

@@ -1,24 +1,25 @@
 import { Router } from 'express';
-import type { Knex } from 'knex';
 import { createReply, type OkResult } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
+import { SessionEntity } from '../../schemas';
+import { toId } from '../../util/id';
 
-export default function close(db: Knex): Router {
-  const router = Router();
+const router = Router();
 
-  router.patch('/sessions/:id/close', requireAdmin, async (req, res) => {
-    const changes = await db('sessions')
-      .where({ id: req.params.id, status: 'active' })
-      .update({ status: 'closed', closed_at: db.fn.now() });
+router.patch('/sessions/:id/close', requireAdmin, async (req, res) => {
+  const { db } = req.app.locals;
+  const { affected } = await db.getRepository(SessionEntity).update(
+    { id: toId(req.params.id), status: 'active' },
+    { status: 'closed', closed_at: () => 'CURRENT_TIMESTAMP' },
+  );
 
-    if (changes === 0) {
-      return createReply(res, 404, { error: 'No active session with that id' });
-    }
+  if (affected === 0) {
+    return createReply(res, 404, { error: 'No active session with that id' });
+  }
 
-    const data: OkResult = { ok: true };
+  const data: OkResult = { ok: true };
 
-    return createReply(res, 200, { data });
-  });
+  return createReply(res, 200, { data });
+});
 
-  return router;
-}
+export default router;

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Commit message must start with DEV-<github issue number>, e.g. "DEV-42: add login page".
+msg=$(head -n 1 "$1")
+
+# Let git's own merge, revert and autosquash messages through.
+if echo "$msg" | grep -Eq '^(Merge |Revert "|fixup! |squash! )'; then
+  exit 0
+fi
+
+if ! echo "$msg" | grep -Eq '^DEV-[0-9]+: .+'; then
+  echo "Invalid commit message: $msg"
+  echo "Expected DEV-<issue>: <message>, e.g. DEV-42: add login page"
+  exit 1
+fi

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { expectFailure, expectSuccess, insertStudent, useTestApp } from '../helpers';
+import { expectFailure, expectSuccess, insertStudent, useTestApp, insertRow } from '../helpers';
+import { AttendanceEntity, ExamEntity, ExamSubmissionEntity, SessionEntity } from '../../../backend/src/schemas';
 
 const t = useTestApp();
 
@@ -18,13 +19,13 @@ describe('GET /api/dashboard', () => {
     // Two students in A1, one session, one present.
     const alice = await insertStudent(t.db, '1', 'A1', 'Alice');
     await insertStudent(t.db, '2', 'A1', 'Bob');
-    const [sessionId] = await t.db('sessions').insert({ section: 'A1', max_marks: 10, status: 'closed' });
-    await t.db('attendance').insert({ session_id: sessionId, student_id: alice });
+    const sessionId = await insertRow(t.db, SessionEntity, { section: 'A1', max_marks: 10, status: 'closed' });
+    await insertRow(t.db, AttendanceEntity, { session_id: sessionId, student_id: alice });
 
     // One exam worth 5 marks total, Alice scores 5.
     const questions = JSON.stringify([{ question: 'Q1', options: ['A', 'B'], answer: 0, marks: 5 }]);
-    const [examId] = await t.db('exams').insert({ title: 'Quiz', questions, share_token: 'tok1' });
-    await t.db('exam_submissions').insert({ exam_id: examId, student_id: alice, answers: '[0]', score: 5 });
+    const examId = await insertRow(t.db, ExamEntity, { title: 'Quiz', questions, share_token: 'tok1' });
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: examId, student_id: alice, answers: '[0]', score: 5 });
 
     const data: Row[] = expectSuccess(await t.admin.get('/api/dashboard?section=A1'));
     const aliceRow = data.find((r) => r.roll_number === '1')!;
@@ -46,18 +47,18 @@ describe('GET /api/dashboard', () => {
     const alice = await insertStudent(t.db, '1', 'A1');
     const ids: number[] = [];
     for (let i = 0; i < 3; i++) {
-      const [id] = await t.db('sessions').insert({ section: 'A1', max_marks: 10, status: 'closed' });
+      const id = await insertRow(t.db, SessionEntity, { section: 'A1', max_marks: 10, status: 'closed' });
       ids.push(id);
     }
-    await t.db('attendance').insert({ session_id: ids[0], student_id: alice });
+    await insertRow(t.db, AttendanceEntity, { session_id: ids[0], student_id: alice });
     // another section's sessions do not count towards Alice's total
-    await t.db('sessions').insert({ section: 'B1', max_marks: 10, status: 'closed' });
+    await insertRow(t.db, SessionEntity, { section: 'B1', max_marks: 10, status: 'closed' });
 
     const q = (marks: number) => JSON.stringify([{ question: 'Q', options: ['A', 'B'], answer: 0, marks }]);
-    const [e1] = await t.db('exams').insert({ title: 'E1', questions: q(2), share_token: 't1' });
-    const [e2] = await t.db('exams').insert({ title: 'E2', questions: q(3), share_token: 't2' });
-    await t.db('exam_submissions').insert({ exam_id: e1, student_id: alice, answers: '[0]', score: 2 });
-    await t.db('exam_submissions').insert({ exam_id: e2, student_id: alice, answers: '[1]', score: 0 });
+    const e1 = await insertRow(t.db, ExamEntity, { title: 'E1', questions: q(2), share_token: 't1' });
+    const e2 = await insertRow(t.db, ExamEntity, { title: 'E2', questions: q(3), share_token: 't2' });
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: e1, student_id: alice, answers: '[0]', score: 2 });
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: e2, student_id: alice, answers: '[1]', score: 0 });
 
     const [row] = expectSuccess(await t.admin.get('/api/dashboard'));
     expect(row).toMatchObject({ sessions_present: 1, sessions_total: 3, attendance_pct: 33, total_score: 2, total_possible: 5 });

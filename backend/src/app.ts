@@ -1,11 +1,35 @@
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import session from 'express-session';
-import type { Knex } from 'knex';
+import type { DataSource } from 'typeorm';
 import { createReply } from 'portal-shared';
 import { authenticate } from './middleware/auth';
-import { createRouters } from './routes';
+import login from './routes/auth/login';
+import logout from './routes/auth/logout';
+import me from './routes/auth/me';
+import listStudents from './routes/students/list';
+import bulkCreateStudents from './routes/students/bulk-create';
+import createStudent from './routes/students/create';
+import updateStudent from './routes/students/update';
+import removeStudent from './routes/students/remove';
+import createSession from './routes/sessions/create';
+import closeSession from './routes/sessions/close';
+import listSessions from './routes/sessions/list';
+import getSession from './routes/sessions/get';
+import exportAttendance from './routes/sessions/export';
+import attendanceStatus from './routes/attendance/status';
+import markAttendance from './routes/attendance/mark';
+import createExam from './routes/exams/create';
+import listExams from './routes/exams/list';
+import examSubmissions from './routes/exams/submissions';
+import exportSubmissions from './routes/exams/export';
+import getPublicExam from './routes/exams/get-public';
+import startExam from './routes/exams/start';
+import submitExam from './routes/exams/submit';
+import getDashboard from './routes/dashboard/get';
+import { SqliteSessionStore } from './util/session-store';
 
 const MIN_SESSION_SECRET_LENGTH = 16;
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function resolveSessionSecret(): string {
   const secret = process.env.SESSION_SECRET;
@@ -23,24 +47,12 @@ function resolveSessionSecret(): string {
 // Global error handler (must have exactly 4 parameters)
 const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) return next(err);
-
-  // body-parser's express.json() throws a SyntaxError with
-  // type === 'entity.parse.failed' for malformed JSON bodies; that's a
-  // genuine client error and should stay a 400. Everything else that
-  // reaches this handler is unexpected, so default to 500 instead of
-  // misreporting a server fault as a client error.
   if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
-    // Don't log the raw error here: body-parser attaches the offending
-    // request body to this error (err.body), which can contain sensitive
-    // data submitted by the client. Log only safe, non-content fields.
     console.error('JSON parse failure:', { name: err.name, type: err.type });
     createReply(res, 400, { error: 'Invalid request' });
     return;
   }
 
-  // An unexpected server fault (disk full, DB locked, a TypeError, ...).
-  // Log the full stack here, this is exactly the case where we want
-  // detail, and it isn't attacker-controlled request content.
   console.error(err.stack || err);
 
   const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600
@@ -51,31 +63,71 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   createReply(res, status, { error: status === 500 ? 'Internal server error' : 'Invalid request' });
 };
 
-export function createApp(db: Knex): Express {
+// Route handlers read the db from req.app.locals.db.
+declare global {
+  namespace Express {
+    interface Locals {
+      db: DataSource;
+    }
+  }
+}
+
+export function createApp(db: DataSource): Express {
   const app = express();
+
+  app.locals.db = db;
   app.set('trust proxy', 1);
   app.use(express.json());
+
   app.use(session({
     secret: resolveSessionSecret(),
     resave: false,
     saveUninitialized: false,
+    store: new SqliteSessionStore(db),
     cookie: {
+      maxAge: SESSION_MAX_AGE_MS,
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
     },
   }));
+  
   app.use(authenticate);
 
   app.get('/api/health', (_req, res) => {
     createReply(res, 200, { data: { ok: true } });
   });
-  for (const router of createRouters(db)) app.use('/api', router);
 
-  // Catch-all JSON 404 for unmatched /api/* routes, so the frontend's
-  // request() helper (which always expects JSON) never hits Express's
-  // default HTML 404 page. Must come after all real route mounts above
-  // and before the error handler below (it isn't itself an error handler).
+  app.use('/api', login);
+  app.use('/api', logout);
+  app.use('/api', me);
+
+  app.use('/api', listStudents);
+  app.use('/api', bulkCreateStudents);
+  app.use('/api', createStudent);
+  app.use('/api', updateStudent);
+  app.use('/api', removeStudent);
+
+  app.use('/api', createSession);
+  app.use('/api', closeSession);
+  app.use('/api', listSessions);
+  app.use('/api', getSession);
+  app.use('/api', exportAttendance);
+
+  app.use('/api', attendanceStatus);
+  app.use('/api', markAttendance);
+
+  // Order matters: '/exams/:id/submissions' and '/exams/:id/export' must be registered before '/exams/:token'.
+  app.use('/api', createExam);
+  app.use('/api', listExams);
+  app.use('/api', examSubmissions);
+  app.use('/api', exportSubmissions);
+  app.use('/api', getPublicExam);
+  app.use('/api', startExam);
+  app.use('/api', submitExam);
+
+  app.use('/api', getDashboard);
+
   app.use('/api', (_req, res) => {
     createReply(res, 404, { error: 'Not found' });
   });

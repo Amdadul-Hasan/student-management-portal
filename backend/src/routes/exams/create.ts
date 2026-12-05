@@ -1,8 +1,8 @@
 import Joi from 'joi';
 import { Router } from 'express';
-import type { Knex } from 'knex';
 import { createReply, type CreateExamResult } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
+import { ExamEntity } from '../../schemas';
 import { generateToken } from '../../util/token';
 
 const bodySchema = Joi.object({
@@ -45,24 +45,48 @@ const bodySchema = Joi.object({
     'array.base': 'questions must be a non-empty array',
     'array.min': 'questions must be a non-empty array',
   }),
+  // isoDate, not Joi.date(): convert: false makes Joi.date() reject every string
+  starts_at: Joi.string().isoDate().required().messages({
+    'any.required': 'starts_at must be an ISO 8601 date-time',
+    'string.base': 'starts_at must be an ISO 8601 date-time',
+    'string.empty': 'starts_at must be an ISO 8601 date-time',
+    'string.isoDate': 'starts_at must be an ISO 8601 date-time',
+  }),
+  ends_at: Joi.string().isoDate().required().messages({
+    'any.required': 'ends_at must be an ISO 8601 date-time',
+    'string.base': 'ends_at must be an ISO 8601 date-time',
+    'string.empty': 'ends_at must be an ISO 8601 date-time',
+    'string.isoDate': 'ends_at must be an ISO 8601 date-time',
+  }),
+  story: Joi.string().allow('', null).messages({
+    'string.base': 'story must be a string',
+  }),
 });
 
-export default function create(db: Knex): Router {
-  const router = Router();
+const router = Router();
 
-  router.post('/exams', requireAdmin, async (req, res) => {
-    // convert: false so "5" is not accepted as a number
-    const { error } = bodySchema.validate(req.body ?? {}, { abortEarly: true, convert: false });
+router.post('/exams', requireAdmin, async (req, res) => {
+  const { db } = req.app.locals;
+  // convert: false so "5" is not accepted as a number
+  const { error } = bodySchema.validate(req.body ?? {}, { abortEarly: true, convert: false });
 
-    if (error) return createReply(res, 400, { error: error.details[0].message });
+  if (error) return createReply(res, 400, { error: error.details[0].message });
 
-    const { title, questions } = req.body;
-    const token = generateToken();
-    const [id] = await db('exams').insert({ title, questions: JSON.stringify(questions), share_token: token });
-    const data: CreateExamResult = { id, title, share_token: token };
+  const { title, questions } = req.body;
+  // Stored as UTC so comparisons don't depend on the offset the client sent.
+  const starts_at = new Date(req.body.starts_at).toISOString();
+  const ends_at = new Date(req.body.ends_at).toISOString();
 
-    return createReply(res, 201, { data });
-  });
+  if (ends_at <= starts_at) return createReply(res, 400, { error: 'ends_at must be after starts_at' });
 
-  return router;
-}
+  // Blank stories are stored as null so clients only need to check for a truthy value.
+  const story: string | null = req.body.story?.trim() ? req.body.story : null;
+  const token = generateToken();
+  const result = await db.getRepository(ExamEntity).insert({ title, questions: JSON.stringify(questions), starts_at, ends_at, story, share_token: token });
+  const id: number = result.identifiers[0].id;
+  const data: CreateExamResult = { id, title, share_token: token };
+
+  return createReply(res, 201, { data });
+});
+
+export default router;

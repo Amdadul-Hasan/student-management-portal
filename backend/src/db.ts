@@ -1,21 +1,29 @@
-import knex, { type Knex } from 'knex';
-import { createSchema } from './schemas';
+import 'reflect-metadata';
+import path from 'path';
+import { DataSource } from 'typeorm';
+import { entities } from './schemas';
 
-export async function createDb(filename: string): Promise<Knex> {
-  const db = knex({
-    client: 'better-sqlite3',
-    connection: { filename },
-    useNullAsDefault: true,
-    pool: {
-      // An in-memory database exists per connection, so it needs exactly one.
-      ...(filename === ':memory:' ? { min: 1, max: 1 } : {}),
-      afterCreate: (conn: any, done: (err: Error | null, conn: unknown) => void) => {
-        conn.pragma('journal_mode = WAL');
-        conn.pragma('foreign_keys = ON');
-        done(null, conn);
-      },
-    },
+// Loaded by glob so new migrations need no shared registry. TypeORM orders them by the
+// timestamp in the class name. '[0-9]*-*' skips any non-migration file in the folder.
+export const migrations = [path.join(__dirname, 'migrations', '[0-9]*-*.{ts,js}')];
+
+// Not initialized. The app uses createDb(); the TypeORM CLI uses data-source.ts.
+export function createDataSource(filename: string): DataSource {
+  return new DataSource({
+    type: 'better-sqlite3',
+    database: filename,
+    entities,
+    migrations,
+    // TypeORM turns foreign_keys on for this driver; WAL is kept from the knex setup.
+    enableWAL: true,
   });
-  await createSchema(db);
+}
+
+export async function createDb(filename: string): Promise<DataSource> {
+  const db = createDataSource(filename);
+
+  await db.initialize();
+  await db.runMigrations();
+
   return db;
 }

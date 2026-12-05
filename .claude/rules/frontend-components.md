@@ -17,4 +17,5 @@ When editing or adding .jsx or .tsx files in the frontend:
 | Component | File | Purpose |
 | --- | --- | --- |
 | Nav | `frontend/src/components/Nav.tsx` | Top navigation bar with theme toggle and logout |
+| SessionStats | `frontend/src/components/SessionStats.tsx` | Live timer plus present/absent counts for an active session. Props: `startedAt`, `expiresAt`, `present`, `total`. Also exports `parseUtc` and `fmtDuration` |
 | Select | `frontend/src/components/Select.tsx` | Custom dropdown replacing native `<select>`. Props: `value`, `onChange`, `options` (`[{ value, label }]`), `label` (accessible name of the trigger button) |

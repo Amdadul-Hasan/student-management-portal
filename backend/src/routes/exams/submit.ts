@@ -1,8 +1,9 @@
 import Joi from 'joi';
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import type { Knex } from 'knex';
-import { createReply, gradeSubmission, type ExamRow, type Question, type SubmitExamResult } from 'portal-shared';
+import { createReply, gradeSubmission, type Question, type SubmitExamResult } from 'portal-shared';
+import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../schemas';
+import { SUBMIT_GRACE_SECONDS, notOpenYet, remainingSeconds } from '../../util/exam-timer';
 
 const bodySchema = Joi.object({
   // old behavior: any truthy value is accepted and stringified
@@ -20,7 +21,7 @@ const bodySchema = Joi.object({
 // 200/min per-IP is generous enough to absorb a whole class (20-25
 // students) behind shared campus NAT finishing an exam around the same
 // time, while still meaningfully bounded.
-const submitLimiter = rateLimit({
+export const submitLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 200,
   standardHeaders: true,
@@ -37,7 +38,7 @@ const submitLimiter = rateLimit({
 // submitting their own exam once is unaffected, but probing many roll
 // numbers quickly gets throttled per-identity. Falls back to the IP when
 // roll_number is missing so the limiter always has a key.
-const submitPerRollLimiter = rateLimit({
+export const submitPerRollLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 5,
   standardHeaders: true,
@@ -52,49 +53,54 @@ const submitPerRollLimiter = rateLimit({
   },
 });
 
-export default function submit(db: Knex): Router {
-  const router = Router();
+const router = Router();
 
-  router.post('/exams/:token/submit', submitLimiter, submitPerRollLimiter, async (req, res) => {
-    const exam = await db<ExamRow>('exams').where('share_token', req.params.token).first();
+router.post('/exams/:token/submit', submitLimiter, submitPerRollLimiter, async (req, res) => {
+  const { db } = req.app.locals;
+  const exam = await db.getRepository(ExamEntity).findOneBy({ share_token: String(req.params.token) });
 
-    if (!exam) return createReply(res, 404, { error: 'Exam not found' });
+  if (!exam) return createReply(res, 404, { error: 'Exam not found' });
 
-    const { error } = bodySchema.validate(req.body ?? {}, { abortEarly: true });
+  const { error } = bodySchema.validate(req.body ?? {}, { abortEarly: true });
 
-    if (error) return createReply(res, 400, { error: error.details[0].message });
+  if (error) return createReply(res, 400, { error: error.details[0].message });
 
-    const { roll_number, answers } = req.body;
-    const student = await db('students').where('roll_number', String(roll_number)).first();
+  const { roll_number, answers } = req.body;
+  const student = await db.getRepository(StudentEntity).findOneBy({ roll_number: String(roll_number) });
 
-    if (!student) return createReply(res, 404, { error: 'Roll number not found' });
+  if (!student) return createReply(res, 404, { error: 'Roll number not found' });
 
-    const existing = await db('exam_submissions').where({ exam_id: exam.id, student_id: student.id }).first('id');
+  const submissions = db.getRepository(ExamSubmissionEntity);
 
-    if (existing) return createReply(res, 409, { error: "You've already submitted this exam" });
+  if (await submissions.existsBy({ exam_id: exam.id, student_id: student.id })) return createReply(res, 409, { error: "You've already submitted this exam" });
 
-    const questions: Question[] = JSON.parse(exam.questions);
-    const { score, maxScore } = gradeSubmission(questions, answers);
+  if (notOpenYet(exam.starts_at)) return createReply(res, 403, { error: 'This exam has not started yet' });
 
-    try {
-      await db('exam_submissions').insert({
-        exam_id: exam.id,
-        student_id: student.id,
-        answers: JSON.stringify(answers || []),
-        score,
-      });
-    } catch (err) {
-      if ((err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
-        return createReply(res, 409, { error: "You've already submitted this exam" });
-      }
+  const remaining = remainingSeconds(exam.ends_at);
 
-      throw err;
+  if (remaining !== null && remaining < -SUBMIT_GRACE_SECONDS) return createReply(res, 403, { error: 'Time is up for this exam' });
+
+  const questions: Question[] = JSON.parse(exam.questions);
+  const { score, maxScore } = gradeSubmission(questions, answers);
+
+  try {
+    await submissions.insert({
+      exam_id: exam.id,
+      student_id: student.id,
+      answers: JSON.stringify(answers || []),
+      score,
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      return createReply(res, 409, { error: "You've already submitted this exam" });
     }
 
-    const data: SubmitExamResult = { score, max_score: maxScore };
+    throw err;
+  }
 
-    return createReply(res, 200, { data });
-  });
+  const data: SubmitExamResult = { score, max_score: maxScore };
 
-  return router;
-}
+  return createReply(res, 200, { data });
+});
+
+export default router;

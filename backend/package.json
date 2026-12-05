@@ -7,7 +7,12 @@
     "start": "tsx src/server.ts",
     "dev": "tsx watch src/server.ts",
     "typecheck": "tsc --noEmit",
-    "seed:demo": "tsx scripts/seed-demo.ts"
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "migrate:run": "tsx ../node_modules/typeorm/cli.js migration:run -d src/data-source.ts",
+    "migrate:show": "tsx ../node_modules/typeorm/cli.js migration:show -d src/data-source.ts",
+    "migrate:revert": "tsx ../node_modules/typeorm/cli.js migration:revert -d src/data-source.ts",
+    "migrate:generate": "tsx ../node_modules/typeorm/cli.js migration:generate -d src/data-source.ts",
+    "migrate:create": "tsx ../node_modules/typeorm/cli.js migration:create"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
@@ -16,7 +21,9 @@
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
     "joi": "^18.3.2",
-    "knex": "^3.3.0",
-    "portal-shared": "*"
+    "portal-shared": "*",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.4",
+    "write-excel-file": "^4.1.1"
   }
 }

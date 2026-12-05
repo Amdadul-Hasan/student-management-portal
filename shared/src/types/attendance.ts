@@ -11,7 +11,15 @@ export interface Attendance {
 // GET /attendance/status
 export type AttendanceStatus =
   | { active: false }
-  | { active: true; section: Section; max_marks: number; started_at: string };
+  | {
+      active: true;
+      section: Section;
+      max_marks: number;
+      started_at: string;
+      expires_at: string | null;
+      present_count: number;
+      total_students: number;
+    };
 
 // Body of POST /attendance/mark.
 export interface MarkAttendanceInput {

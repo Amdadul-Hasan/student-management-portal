@@ -1,15 +1,24 @@
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import request from 'supertest';
+import { strFromU8, unzipSync } from 'fflate';
 import type { Response } from 'supertest';
 import type { Express } from 'express';
-import type { Knex } from 'knex';
+import type { DataSource, EntityTarget, QueryDeepPartialEntity } from 'typeorm';
+import type { Section } from 'portal-shared';
 import { createDb } from '../../backend/src/db';
 import { createApp } from '../../backend/src/app';
+import {
+  AttendanceEntity,
+  ExamEntity,
+  ExamSubmissionEntity,
+  SessionEntity,
+  StudentEntity,
+} from '../../backend/src/schemas';
 
 export const ADMIN = { username: 'prof', password: 'secret123' };
 
 export interface TestApp {
-  db: Knex;
+  db: DataSource;
   app: Express;
   // logged in once per test file (the login limiter is 10/min)
   admin: ReturnType<typeof request.agent>;
@@ -28,8 +37,8 @@ export function useTestApp(): TestApp {
   });
 
   beforeEach(async () => {
-    for (const table of ['exam_submissions', 'attendance', 'exams', 'sessions', 'students']) {
-      await ctx.db(table).del();
+    for (const entity of [ExamSubmissionEntity, AttendanceEntity, ExamEntity, SessionEntity, StudentEntity]) {
+      await ctx.db.getRepository(entity).clear();
     }
   });
 
@@ -58,7 +67,34 @@ export function expectFailure(res: Response, status: number, error?: string | Re
   if (error instanceof RegExp) expect(res.body.error).toMatch(error);
 }
 
-export async function insertStudent(db: Knex, roll_number: string, section = 'A1', name = `Student ${roll_number}`) {
-  const [id] = await db('students').insert({ roll_number, name, section });
-  return id as number;
+// Inserts one row and returns its id.
+export async function insertRow<T extends object>(
+  db: DataSource,
+  entity: EntityTarget<T>,
+  values: QueryDeepPartialEntity<T>,
+): Promise<number> {
+  const result = await db.getRepository(entity).insert(values);
+
+  return result.identifiers[0].id;
 }
+
+export function insertStudent(db: DataSource, roll_number: string, section: Section = 'A1', name = `Student ${roll_number}`) {
+  return insertRow(db, StudentEntity, { roll_number, name, section });
+}
+
+// Reads an xlsx buffer back into rows of strings and numbers.
+export function readXlsx(buffer: Buffer): (string | number)[][] {
+  const files = unzipSync(new Uint8Array(buffer));
+  const text = (name: string) => strFromU8(files[name]);
+  const shared = [...text('xl/sharedStrings.xml').matchAll(/<si><t[^>]*>([^<]*)<\/t><\/si>/g)].map((m) => m[1]);
+
+  return [...text('xl/worksheets/sheet1.xml').matchAll(/<row[^>]*>(.*?)<\/row>/g)].map((row) =>
+    [...row[1].matchAll(/<c([^>]*?)(?:\/>|>(?:<v>([^<]*)<\/v>)?<\/c>)/g)].map((c) =>
+      c[1].includes('t="s"') ? shared[Number(c[2])] : c[2] === undefined ? '' : Number(c[2])));
+}
+
+export const binary = (r: request.Response, done: (err: Error | null, body: Buffer) => void) => {
+  const chunks: Buffer[] = [];
+  r.on('data', (c: Buffer) => chunks.push(c));
+  r.on('end', () => done(null, Buffer.concat(chunks)));
+};

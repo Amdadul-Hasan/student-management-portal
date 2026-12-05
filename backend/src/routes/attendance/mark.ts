@@ -1,8 +1,9 @@
 import Joi from 'joi';
 import { Router } from 'express';
-import type { Knex } from 'knex';
 import rateLimit from 'express-rate-limit';
-import { createReply, type MarkAttendanceResult, type Session } from 'portal-shared';
+import { createReply, type MarkAttendanceResult } from 'portal-shared';
+import { AttendanceEntity, StudentEntity } from '../../schemas';
+import { findActiveSession } from '../../util/active-session';
 
 const bodySchema = Joi.object({
   roll_number: Joi.alternatives()
@@ -24,37 +25,38 @@ const attendanceLimiter = rateLimit({
   },
 });
 
-export default function mark(db: Knex): Router {
-  const router = Router();
+const router = Router();
 
-  // Public: students mark themselves present without logging in.
-  router.post('/attendance/mark', attendanceLimiter, async (req, res) => {
-    const { error, value } = bodySchema.validate(req.body ?? {}, { abortEarly: true });
+// Public: students mark themselves present without logging in.
+router.post('/attendance/mark', attendanceLimiter, async (req, res) => {
+  const { db } = req.app.locals;
+  const { error, value } = bodySchema.validate(req.body ?? {}, { abortEarly: true });
 
-    if (error) return createReply(res, 400, { error: error.details[0].message });
+  if (error) return createReply(res, 400, { error: error.details[0].message });
 
-    const rollNumber = String(value.roll_number);
-    const session: Session | undefined = await db('sessions').where({ status: 'active' }).first();
+  const rollNumber = String(value.roll_number);
+  const session = await findActiveSession(db);
 
-    if (!session) return createReply(res, 409, { error: 'No attendance session is currently active' });
+  if (!session) return createReply(res, 409, { error: 'No attendance session is currently active' });
 
-    const student = await db('students').where({ roll_number: rollNumber }).first();
+  const student = await db.getRepository(StudentEntity).findOneBy({ roll_number: rollNumber });
 
-    if (!student) return createReply(res, 404, { error: 'Roll number not found' });
+  if (!student) return createReply(res, 404, { error: 'Roll number not found' });
 
-    if (student.section !== session.section) {
-      return createReply(res, 409, { error: "This roll number isn't in the section currently running" });
-    }
+  if (student.section !== session.section) {
+    return createReply(res, 409, { error: "This roll number isn't in the section currently running" });
+  }
 
-    await db('attendance')
-      .insert({ session_id: session.id, student_id: student.id })
-      .onConflict(['session_id', 'student_id'])
-      .ignore();
+  await db.getRepository(AttendanceEntity)
+    .createQueryBuilder()
+    .insert()
+    .values({ session_id: session.id, student_id: student.id })
+    .orIgnore()
+    .execute();
 
-    const data: MarkAttendanceResult = { ok: true, roll_number: student.roll_number };
+  const data: MarkAttendanceResult = { ok: true, roll_number: student.roll_number };
 
-    return createReply(res, 200, { data });
-  });
+  return createReply(res, 200, { data });
+});
 
-  return router;
-}
+export default router;

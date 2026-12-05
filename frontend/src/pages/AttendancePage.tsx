@@ -1,6 +1,7 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
 import type { AttendanceStatus } from 'portal-shared';
 import { api } from '../api';
+import SessionStats from '../components/SessionStats';
 
 export default function AttendancePage() {
   const [status, setStatus] = useState<AttendanceStatus | null>(null);
@@ -21,7 +22,8 @@ export default function AttendancePage() {
     setMessage('');
     try {
       const res = await api.markAttendance(roll);
-      setMessage(`Attendance marked for roll ${res.roll_number}`);
+      setMessage(`Attendance marked for roll ${res.roll_number}. You earned ${status?.active ? status.max_marks : 0} marks.`);
+      api.attendanceStatus().then(setStatus).catch(() => {});
     } catch (err) {
       setError((err as Error).message);
     }
@@ -34,7 +36,13 @@ export default function AttendancePage() {
       <h1>CSE 3100 — Attendance</h1>
       {status.active ? (
         <>
-          <p>Section {status.section} — session is active</p>
+          <p>Section {status.section} — session is active ({status.max_marks} marks)</p>
+          <SessionStats
+            startedAt={status.started_at}
+            expiresAt={status.expires_at}
+            present={status.present_count}
+            total={status.total_students}
+          />
           <form onSubmit={handleSubmit}>
             <input placeholder="Roll number" value={roll} onChange={(e) => setRoll(e.target.value)} />
             <button type="submit">Mark Present</button>

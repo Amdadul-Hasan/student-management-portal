@@ -1,0 +1,41 @@
+name: Conventions
+
+# Local hooks can be skipped with --no-verify, so the same rules are checked here.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Values are passed through env, never inlined into the script, to avoid script injection.
+      - name: Branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          echo "$BRANCH" | grep -Eq '^(feature|bug|hotfix|infra|chore|docs|refactor|test)/DEV-[0-9]+$' \
+            || { echo "::error::Branch '$BRANCH' must be <type>/DEV-<issue>, e.g. feature/DEV-42"; exit 1; }
+
+      - name: PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "$TITLE" | grep -Eq '^[0-9]+: .+' \
+            || { echo "::error::PR title must be <roll number>: <description>, e.g. 20210104001: add login page"; exit 1; }
+
+      - name: Commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          bad=$(git log --format=%s "$BASE..$HEAD" | grep -Ev '^(DEV-[0-9]+: .+|Merge .+|Revert ".+)' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Commit messages must start with DEV-<issue>: "
+            echo "$bad"
+            exit 1
+          fi

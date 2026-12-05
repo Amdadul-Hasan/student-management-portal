@@ -8,6 +8,12 @@ const QUESTIONS = [
 ];
 const TITLE = 'E2E Quiz One';
 
+// datetime-local value (local time, no offset) m minutes from now
+const localInput = (m: number) => {
+  const d = new Date(Date.now() + m * 60_000 - new Date().getTimezoneOffset() * 60_000);
+  return d.toISOString().slice(0, 16);
+};
+
 test.beforeEach(async ({ request }) => {
   await seedStudent(request, '3001', 'Quiz Quinn', 'C1');
   await seedStudent(request, '3002', 'Quiz Quincy', 'C1');
@@ -16,11 +22,16 @@ test.beforeEach(async ({ request }) => {
 // Shared state: the exam is created once in the first test, the rest reuse its link.
 let token = '';
 
-async function takeExam(page: Page, roll: string, answers: [string, string]) {
+async function startExam(page: Page, roll: string) {
   await page.goto(`/exam/${token}`);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
   await page.getByPlaceholder('Roll number').fill(roll);
   await page.getByRole('button', { name: 'Start' }).click();
+}
+
+async function takeExam(page: Page, roll: string, answers: [string, string]) {
+  await startExam(page, roll);
+  await expect(page.getByText('Time left')).toBeVisible();
   await page.getByRole('radio', { name: answers[0], exact: true }).check();
   await page.getByRole('radio', { name: answers[1], exact: true }).check();
   await page.getByRole('button', { name: 'Submit Exam' }).click();
@@ -30,7 +41,9 @@ test.describe.serial('exam flow', () => {
   test('create an exam and read its public link', async ({ page }) => {
     await page.goto('/exams');
     await page.getByPlaceholder('Exam title').fill(TITLE);
-    await page.locator('textarea').fill(JSON.stringify(QUESTIONS));
+    await page.getByLabel('Opens at').fill(localInput(-1));
+    await page.getByLabel('Closes at').fill(localInput(60));
+    await page.locator('textarea').first().fill(JSON.stringify(QUESTIONS));
     await page.getByRole('button', { name: 'Create Exam' }).click();
 
     const item = page.getByRole('listitem').filter({ hasText: TITLE });
@@ -66,17 +79,32 @@ test.describe.serial('exam flow', () => {
     await student.context().close();
   });
 
-  test('submitting twice is rejected', async ({ browser, baseURL }) => {
+  test('starting again after submitting is rejected', async ({ browser, baseURL }) => {
     const student = await publicPage(browser, baseURL);
-    await takeExam(student, '3001', ['Paris', '4']);
+    await startExam(student, '3001');
     await expect(student.getByText("You've already submitted this exam")).toBeVisible();
     await student.context().close();
   });
 
   test('an unknown roll number is rejected', async ({ browser, baseURL }) => {
     const student = await publicPage(browser, baseURL);
-    await takeExam(student, '999999', ['Paris', '4']);
+    await startExam(student, '999999');
     await expect(student.getByText('Roll number not found')).toBeVisible();
+    await student.context().close();
+  });
+
+  test('picked answers survive a reload until submit', async ({ browser, baseURL, request }) => {
+    await seedStudent(request, '3003', 'Quiz Quill', 'C1');
+    const student = await publicPage(browser, baseURL);
+    await startExam(student, '3003');
+    await student.getByRole('radio', { name: 'Paris', exact: true }).check();
+
+    await startExam(student, '3003');
+    await expect(student.getByRole('radio', { name: 'Paris', exact: true })).toBeChecked();
+    await student.getByRole('radio', { name: '4', exact: true }).check();
+    await student.getByRole('button', { name: 'Submit Exam' }).click();
+    await expect(student.getByText('Your score: 5 / 5')).toBeVisible();
+    expect(await student.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('exam-answers:')))).toEqual([]);
     await student.context().close();
   });
 
@@ -90,9 +118,14 @@ test.describe.serial('exam flow', () => {
   test('admin sees the scores in the submissions list', async ({ page }) => {
     await page.goto('/exams');
     const item = page.getByRole('listitem').filter({ hasText: TITLE });
-    await expect(item).toContainText('2 submissions');
-    await item.getByRole('button', { name: 'View submissions' }).click();
-    await expect(page.getByRole('listitem').filter({ hasText: '3001 — Quiz Quinn: 5' })).toBeVisible();
-    await expect(page.getByRole('listitem').filter({ hasText: '3002 — Quiz Quincy: 3' })).toBeVisible();
+    await expect(item).toContainText('3 submissions');
+    await item.getByRole('link', { name: 'View submissions' }).click();
+    await expect(page.getByRole('heading', { name: 'Submissions' })).toBeVisible();
+    const row1 = page.getByRole('listitem').filter({ hasText: '3001' });
+    await expect(row1).toContainText('Quiz Quinn');
+    await expect(row1).toContainText('5 marks');
+    const row2 = page.getByRole('listitem').filter({ hasText: '3002' });
+    await expect(row2).toContainText('Quiz Quincy');
+    await expect(row2).toContainText('3 marks');
   });
 });

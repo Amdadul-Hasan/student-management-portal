@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import knex, { type Knex } from 'knex';
-import { createDb } from '../../backend/src/db';
-import { createSchema } from '../../backend/src/schemas';
+import 'reflect-metadata';
+import { DataSource } from 'typeorm';
+import type { Section } from 'portal-shared';
+import { createDb, migrations } from '../../backend/src/db';
+import { entities, ExamEntity, SessionEntity, StudentEntity } from '../../backend/src/schemas';
+import { insertRow } from './helpers';
 
-let db: Knex;
+let db: DataSource;
 beforeEach(async () => {
   db = await createDb(':memory:');
 });
@@ -11,86 +14,84 @@ afterEach(async () => {
   await db.destroy();
 });
 
-describe('createSchema', () => {
+describe('migrations', () => {
   it('is idempotent and keeps existing rows', async () => {
-    await db('students').insert({ roll_number: '1', name: 'A', section: 'A1' });
-    await createSchema(db);
-    await createSchema(db);
-    expect(await db('students').count({ n: '*' })).toEqual([{ n: 1 }]);
+    await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
+    await db.runMigrations();
+    await db.runMigrations();
+    expect(await db.getRepository(StudentEntity).count()).toBe(1);
   });
 
-  it('adds the email column to a students table created before it existed', async () => {
-    const old = knex({
-      client: 'better-sqlite3',
-      connection: { filename: ':memory:' },
-      useNullAsDefault: true,
-      pool: { min: 1, max: 1 },
-    });
+  it('runs on a database created by the old knex schema code and adds the email column', async () => {
+    const old = new DataSource({ type: 'better-sqlite3', database: ':memory:', entities, migrations });
+    await old.initialize();
     try {
-      await old.schema.createTable('students', (t) => {
-        t.integer('id').primary();
-        t.text('roll_number').notNullable().unique();
-        t.text('name').notNullable();
-        t.text('section').notNullable();
-      });
-      await old('students').insert({ roll_number: '1', name: 'A', section: 'A1' });
-      expect(await old.schema.hasColumn('students', 'email')).toBe(false);
+      // The five tables as the old createSchema() left them, students without email.
+      await old.query(`create table students (id integer, roll_number text not null, name text not null, section text not null, primary key (id))`);
+      await old.query(`create unique index students_roll_number_unique on students (roll_number)`);
+      await old.query(`create table sessions (id integer, section text not null, max_marks integer not null, status text not null default 'active', started_at datetime not null default CURRENT_TIMESTAMP, closed_at datetime, primary key (id))`);
+      await old.query(`create table attendance (id integer, session_id integer not null, student_id integer not null, marked_at datetime not null default CURRENT_TIMESTAMP, foreign key (session_id) references sessions (id), foreign key (student_id) references students (id), primary key (id))`);
+      await old.query(`create table exams (id integer, title text not null, questions text not null, share_token text not null, created_at datetime not null default CURRENT_TIMESTAMP, primary key (id))`);
+      await old.query(`create table exam_submissions (id integer, exam_id integer not null, student_id integer not null, answers text not null, score REAL not null, submitted_at datetime not null default CURRENT_TIMESTAMP, foreign key (exam_id) references exams (id), foreign key (student_id) references students (id), primary key (id))`);
+      await old.query(`insert into students (roll_number, name, section) values ('1', 'A', 'A1')`);
 
-      await createSchema(old);
+      await old.runMigrations();
 
-      expect(await old.schema.hasColumn('students', 'email')).toBe(true);
-      expect(await old('students').first()).toMatchObject({ roll_number: '1', email: null });
+      expect(await old.getRepository(StudentEntity).findOneByOrFail({ roll_number: '1' })).toMatchObject({ name: 'A', email: null });
     } finally {
       await old.destroy();
     }
   });
 
   it('enforces the section CHECK on students and sessions', async () => {
-    await expect(db('students').insert({ roll_number: '1', name: 'A', section: 'Z9' })).rejects.toThrow(/CHECK/);
-    await expect(db('sessions').insert({ section: 'Z9', max_marks: 10 })).rejects.toThrow(/CHECK/);
+    await expect(insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'Z9' as Section })).rejects.toThrow(/CHECK/);
+    await expect(insertRow(db, SessionEntity, { section: 'Z9' as Section, max_marks: 10 })).rejects.toThrow(/CHECK/);
   });
 
   it('enforces the session status CHECK and defaults it to active', async () => {
-    await expect(db('sessions').insert({ section: 'A1', max_marks: 10, status: 'paused' })).rejects.toThrow(/CHECK/);
-    const [id] = await db('sessions').insert({ section: 'A1', max_marks: 10 });
-    expect((await db('sessions').where({ id }).first()).status).toBe('active');
+    await expect(insertRow(db, SessionEntity, { section: 'A1', max_marks: 10, status: 'paused' as 'active' })).rejects.toThrow(/CHECK/);
+    const id = await insertRow(db, SessionEntity, { section: 'A1', max_marks: 10 });
+    expect((await db.getRepository(SessionEntity).findOneByOrFail({ id })).status).toBe('active');
   });
 
   it('enforces UNIQUE roll_number', async () => {
-    await db('students').insert({ roll_number: '1', name: 'A', section: 'A1' });
-    await expect(db('students').insert({ roll_number: '1', name: 'B', section: 'B1' })).rejects.toThrow(/UNIQUE/);
+    await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
+    await expect(insertRow(db, StudentEntity, { roll_number: '1', name: 'B', section: 'B1' })).rejects.toThrow(/UNIQUE/);
   });
 
   it('enforces UNIQUE exam share_token, attendance pair and submission pair', async () => {
-    await db('exams').insert({ title: 't', questions: '[]', share_token: 'tok' });
-    await expect(db('exams').insert({ title: 'u', questions: '[]', share_token: 'tok' })).rejects.toThrow(/UNIQUE/);
+    await insertRow(db, ExamEntity, { title: 't', questions: '[]', share_token: 'tok' });
+    await expect(insertRow(db, ExamEntity, { title: 'u', questions: '[]', share_token: 'tok' })).rejects.toThrow(/UNIQUE/);
 
-    const [studentId] = await db('students').insert({ roll_number: '1', name: 'A', section: 'A1' });
-    const [sessionId] = await db('sessions').insert({ section: 'A1', max_marks: 10 });
-    await db('attendance').insert({ session_id: sessionId, student_id: studentId });
-    await expect(db('attendance').insert({ session_id: sessionId, student_id: studentId })).rejects.toThrow(/UNIQUE/);
+    const studentId = await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
+    const sessionId = await insertRow(db, SessionEntity, { section: 'A1', max_marks: 10 });
+    await db.query('INSERT INTO attendance (session_id, student_id) VALUES (?, ?)', [sessionId, studentId]);
+    await expect(
+      db.query('INSERT INTO attendance (session_id, student_id) VALUES (?, ?)', [sessionId, studentId]),
+    ).rejects.toThrow(/UNIQUE/);
 
-    const exam = await db('exams').first();
-    const sub = { exam_id: exam.id, student_id: studentId, answers: '[]', score: 0 };
-    await db('exam_submissions').insert(sub);
-    await expect(db('exam_submissions').insert(sub)).rejects.toThrow(/UNIQUE/);
+    const exam = await db.getRepository(ExamEntity).findOneByOrFail({});
+    const insertSubmission = () =>
+      db.query('INSERT INTO exam_submissions (exam_id, student_id, answers, score) VALUES (?, ?, ?, ?)', [exam.id, studentId, '[]', 0]);
+    await insertSubmission();
+    await expect(insertSubmission()).rejects.toThrow(/UNIQUE/);
   });
 
   it('enforces foreign keys', async () => {
-    await expect(db('attendance').insert({ session_id: 99, student_id: 99 })).rejects.toThrow(/FOREIGN KEY/);
+    await expect(db.query('INSERT INTO attendance (session_id, student_id) VALUES (99, 99)')).rejects.toThrow(/FOREIGN KEY/);
     await expect(
-      db('exam_submissions').insert({ exam_id: 99, student_id: 99, answers: '[]', score: 0 }),
+      db.query(`INSERT INTO exam_submissions (exam_id, student_id, answers, score) VALUES (99, 99, '[]', 0)`),
     ).rejects.toThrow(/FOREIGN KEY/);
 
-    const [studentId] = await db('students').insert({ roll_number: '1', name: 'A', section: 'A1' });
-    const [sessionId] = await db('sessions').insert({ section: 'A1', max_marks: 10 });
-    await db('attendance').insert({ session_id: sessionId, student_id: studentId });
-    await expect(db('students').where({ id: studentId }).del()).rejects.toThrow(/FOREIGN KEY/);
+    const studentId = await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
+    const sessionId = await insertRow(db, SessionEntity, { section: 'A1', max_marks: 10 });
+    await db.query('INSERT INTO attendance (session_id, student_id) VALUES (?, ?)', [sessionId, studentId]);
+    await expect(db.getRepository(StudentEntity).delete({ id: studentId })).rejects.toThrow(/FOREIGN KEY/);
   });
 
   it('fills default timestamps', async () => {
-    const [sessionId] = await db('sessions').insert({ section: 'A1', max_marks: 10 });
-    const session = await db('sessions').where({ id: sessionId }).first();
+    const sessionId = await insertRow(db, SessionEntity, { section: 'A1', max_marks: 10 });
+    const session = await db.getRepository(SessionEntity).findOneByOrFail({ id: sessionId });
     expect(session.started_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     expect(session.closed_at).toBeNull();
   });

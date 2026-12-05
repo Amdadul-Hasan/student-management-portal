@@ -39,7 +39,10 @@ export async function markAttendance(request: APIRequestContext, roll_number: st
 }
 
 export async function createExam(request: APIRequestContext, title: string, questions: NewQuestion[]) {
-  return data<{ id: number; share_token: string }>(await request.post('/api/exams', { data: { title, questions } }));
+  const starts_at = new Date(Date.now() - 60_000).toISOString();
+  const ends_at = new Date(Date.now() + 60 * 60_000).toISOString();
+
+  return data<{ id: number; share_token: string }>(await request.post('/api/exams', { data: { title, questions, starts_at, ends_at } }));
 }
 
 export async function submitExam(request: APIRequestContext, token: string, roll_number: string, answers: number[]) {

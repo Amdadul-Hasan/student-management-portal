@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { SECTIONS } from 'portal-shared';
-import { expectFailure, expectSuccess, insertStudent, useTestApp } from '../helpers';
+import { expectFailure, expectSuccess, insertStudent, useTestApp, insertRow } from '../helpers';
+import { AttendanceEntity, ExamEntity, ExamSubmissionEntity, SessionEntity, StudentEntity } from '../../../backend/src/schemas';
 
 const t = useTestApp();
 
@@ -141,7 +142,7 @@ describe('POST /api/students/bulk', () => {
       ],
     });
     expectFailure(res, 400, /section must be one of/);
-    expect(await t.db('students').count({ n: '*' })).toEqual([{ n: 0 }]);
+    expect(await t.db.getRepository(StudentEntity).count()).toBe(0);
   });
 
   it('rejects a malformed email in a row', async () => {
@@ -184,21 +185,28 @@ describe('PUT /api/students/:id', () => {
   });
 });
 
+describe('non-numeric student ids', () => {
+  it('answer 404 for PUT and DELETE', async () => {
+    expectFailure(await t.admin.put('/api/students/abc').send({ roll_number: '1', name: 'A' }), 404, 'Student not found');
+    expectFailure(await t.admin.delete('/api/students/abc'), 404, 'Student not found');
+  });
+});
+
 describe('DELETE /api/students/:id', () => {
   it('removes the student with attendance and submissions', async () => {
     const id = await insertStudent(t.db, '1', 'A1');
-    const [sessionId] = await t.db('sessions').insert({ section: 'A1', max_marks: 10 });
-    await t.db('attendance').insert({ session_id: sessionId, student_id: id });
-    const [examId] = await t.db('exams').insert({ title: 't', questions: '[]', share_token: 'tok' });
-    await t.db('exam_submissions').insert({ exam_id: examId, student_id: id, answers: '[]', score: 0 });
+    const sessionId = await insertRow(t.db, SessionEntity, { section: 'A1', max_marks: 10 });
+    await insertRow(t.db, AttendanceEntity, { session_id: sessionId, student_id: id });
+    const examId = await insertRow(t.db, ExamEntity, { title: 't', questions: '[]', share_token: 'tok' });
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: examId, student_id: id, answers: '[]', score: 0 });
 
     expect(expectSuccess(await t.admin.delete(`/api/students/${id}`))).toEqual({ deleted: true });
-    for (const table of ['students', 'attendance', 'exam_submissions']) {
-      expect(await t.db(table).count({ n: '*' })).toEqual([{ n: 0 }]);
+    for (const entity of [StudentEntity, AttendanceEntity, ExamSubmissionEntity]) {
+      expect(await t.db.getRepository(entity).count()).toBe(0);
     }
     // the session and exam themselves stay
-    expect(await t.db('sessions').count({ n: '*' })).toEqual([{ n: 1 }]);
-    expect(await t.db('exams').count({ n: '*' })).toEqual([{ n: 1 }]);
+    expect(await t.db.getRepository(SessionEntity).count()).toBe(1);
+    expect(await t.db.getRepository(ExamEntity).count()).toBe(1);
 
     expectFailure(await t.admin.delete(`/api/students/${id}`), 404, 'Student not found');
   });
@@ -207,6 +215,6 @@ describe('DELETE /api/students/:id', () => {
     const a = await insertStudent(t.db, '1');
     await insertStudent(t.db, '2');
     await t.admin.delete(`/api/students/${a}`);
-    expect(await t.db('students').pluck('roll_number')).toEqual(['2']);
+    expect((await t.db.getRepository(StudentEntity).find()).map((s) => s.roll_number)).toEqual(['2']);
   });
 });

@@ -1,15 +1,34 @@
-import type { Knex } from 'knex';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { ExamEntity } from './exams';
+import { StudentEntity } from './students';
 
-export async function createExamSubmissionsTable(db: Knex): Promise<void> {
-  if (await db.schema.hasTable('exam_submissions')) return;
-  await db.schema.createTable('exam_submissions', (t) => {
-    t.integer('id').primary();
-    t.integer('exam_id').notNullable().references('id').inTable('exams');
-    t.integer('student_id').notNullable().references('id').inTable('students');
-    // JSON text of number[]
-    t.text('answers').notNullable();
-    t.specificType('score', 'REAL').notNullable();
-    t.dateTime('submitted_at').notNullable().defaultTo(db.fn.now());
-    t.unique(['exam_id', 'student_id']);
-  });
+@Entity('exam_submissions')
+@Unique(['exam_id', 'student_id'])
+export class ExamSubmissionEntity {
+  @PrimaryGeneratedColumn({ type: 'integer' })
+  id!: number;
+
+  @Column({ type: 'integer' })
+  exam_id!: number;
+
+  @Column({ type: 'integer' })
+  student_id!: number;
+
+  // JSON text of number[]
+  @Column({ type: 'text' })
+  answers!: string;
+
+  @Column({ type: 'real' })
+  score!: number;
+
+  @Column({ type: 'text', default: () => 'CURRENT_TIMESTAMP' })
+  submitted_at!: string;
+
+  @ManyToOne(() => ExamEntity)
+  @JoinColumn({ name: 'exam_id' })
+  exam?: ExamEntity;
+
+  @ManyToOne(() => StudentEntity)
+  @JoinColumn({ name: 'student_id' })
+  student?: StudentEntity;
 }

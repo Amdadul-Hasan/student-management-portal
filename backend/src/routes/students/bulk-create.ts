@@ -1,8 +1,9 @@
 import Joi from 'joi';
 import { Router } from 'express';
-import type { Knex } from 'knex';
-import { createReply, SECTIONS } from 'portal-shared';
+import { In } from 'typeorm';
+import { createReply, SECTIONS, type Section } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
+import { StudentEntity } from '../../schemas';
 
 const bulkCreateSchema = Joi.object({
   students: Joi.array().min(1).required().items({
@@ -16,42 +17,36 @@ const bulkCreateSchema = Joi.object({
   }).messages({ 'array.min': 'students must be a non-empty array', 'array.base': 'students must be a non-empty array' }),
 }).unknown(true);
 
-export default function bulkCreate(db: Knex): Router {
-  const router = Router();
+const router = Router();
 
-  router.post('/students/bulk', requireAdmin, async (req, res) => {
-    // All-or-nothing: any invalid row rejects the whole request before an insert.
-    const { error, value } = bulkCreateSchema.validate(req.body ?? {}, {
-      abortEarly: true,
-      errors: { wrap: { label: false } },
-    });
-
-    if (error) return createReply(res, 400, { error: error.details[0].message });
-
-    const students: { roll_number: string | number; name: string; section: string; email?: string | null }[] = value.students;
-    const inserted = await db.transaction(async (trx) => {
-      let count = 0;
-
-      for (const s of students) {
-        // Existing roll numbers are skipped, not errors. RETURNING yields a row only when one was inserted.
-        const rows = await trx('students')
-          .insert({
-            roll_number: String(s.roll_number),
-            name: s.name,
-            email: s.email ? s.email.trim() : null,
-            section: s.section,
-          })
-          .onConflict('roll_number').ignore()
-          .returning('id');
-
-        if (rows.length > 0) count++;
-      }
-
-      return count;
-    });
-
-    return createReply(res, 201, { data: { inserted, skipped: students.length - inserted } });
+router.post('/students/bulk', requireAdmin, async (req, res) => {
+  const { db } = req.app.locals;
+  // All-or-nothing: any invalid row rejects the whole request before an insert.
+  const { error, value } = bulkCreateSchema.validate(req.body ?? {}, {
+    abortEarly: true,
+    errors: { wrap: { label: false } },
   });
 
-  return router;
-}
+  if (error) return createReply(res, 400, { error: error.details[0].message });
+
+  const students: { roll_number: string | number; name: string; section: string; email?: string | null }[] = value.students;
+  const rows = students.map((s) => ({
+    roll_number: String(s.roll_number),
+    name: s.name,
+    email: s.email ? s.email.trim() : null,
+    section: s.section as Section,
+  }));
+  const repo = db.getRepository(StudentEntity);
+  const rollNumbers = rows.map((r) => r.roll_number);
+  const existing = await repo.count({ where: { roll_number: In(rollNumbers) } });
+
+  // Existing roll numbers (and repeats within the request) are skipped, not errors. A single
+  // INSERT OR IGNORE is atomic, so no transaction is needed.
+  await repo.createQueryBuilder().insert().values(rows).orIgnore().execute();
+
+  const inserted = new Set(rollNumbers).size - existing;
+
+  return createReply(res, 201, { data: { inserted, skipped: students.length - inserted } });
+});
+
+export default router;

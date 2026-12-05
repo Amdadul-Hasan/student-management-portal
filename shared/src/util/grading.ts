@@ -16,3 +16,19 @@ export function gradeSubmission(
   }
   return { score, maxScore };
 }
+
+export const LATE_BUFFER_MINUTES = 30;
+export const LATE_STEP_MINUTES = 10;
+export const LATE_STEP_PENALTY = 0.1;
+
+// Marks for marking attendance minutesAfterStart minutes after the session began.
+// Inside the buffer: full marks. After it, every started 10 minutes of lateness costs 10% of maxMarks, down to 0.
+export function attendanceMarks(maxMarks: number, minutesAfterStart: number): number {
+  const lateMinutes = minutesAfterStart - LATE_BUFFER_MINUTES;
+
+  if (lateMinutes <= 0) return maxMarks;
+
+  const steps = Math.ceil(lateMinutes / LATE_STEP_MINUTES);
+
+  return Math.max(0, Math.round(maxMarks * (1 - steps * LATE_STEP_PENALTY) * 100) / 100);
+}

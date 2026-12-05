@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import type { Knex } from 'knex';
+import type { DataSource } from 'typeorm';
 import type { Express } from 'express';
 import { createDb } from '../../../backend/src/db';
 import { createApp } from '../../../backend/src/app';
 import { ADMIN, expectFailure, expectSuccess } from '../helpers';
 
-let db: Knex;
+let db: DataSource;
 let app: Express;
 beforeAll(async () => {
   db = await createDb(':memory:');

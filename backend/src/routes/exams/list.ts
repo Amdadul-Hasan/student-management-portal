@@ -1,19 +1,29 @@
 import { Router } from 'express';
-import type { Knex } from 'knex';
 import { createReply, type ExamListItem } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
+import { ExamEntity, ExamSubmissionEntity } from '../../schemas';
 
-export default function list(db: Knex): Router {
-  const router = Router();
+const router = Router();
 
-  router.get('/exams', requireAdmin, async (_req, res) => {
-    const count = db('exam_submissions').count('*').where('exam_id', db.ref('exams.id')).as('submission_count');
-    const data: ExamListItem[] = await db('exams')
-      .select('id', 'title', 'share_token', 'created_at', count)
-      .orderBy('created_at', 'desc');
+router.get('/exams', requireAdmin, async (req, res) => {
+  const { db } = req.app.locals;
+  const rows = await db.getRepository(ExamEntity)
+    .createQueryBuilder('e')
+    .select('e.id', 'id')
+    .addSelect('e.title', 'title')
+    .addSelect('e.starts_at', 'starts_at')
+    .addSelect('e.ends_at', 'ends_at')
+    .addSelect('e.share_token', 'share_token')
+    .addSelect('e.created_at', 'created_at')
+    .addSelect(
+      (sub) => sub.select('COUNT(*)').from(ExamSubmissionEntity, 'es').where('es.exam_id = e.id'),
+      'submission_count',
+    )
+    .orderBy('e.created_at', 'DESC')
+    .getRawMany();
+  const data: ExamListItem[] = rows.map((row) => ({ ...row, submission_count: Number(row.submission_count) }));
 
-    return createReply(res, 200, { data });
-  });
+  return createReply(res, 200, { data });
+});
 
-  return router;
-}
+export default router;

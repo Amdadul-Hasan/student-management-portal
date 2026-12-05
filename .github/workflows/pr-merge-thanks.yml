@@ -1,0 +1,50 @@
+name: PR Merge Thanks
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  thank-author:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.merged == true
+
+    steps:
+      - name: Thank the author of a merged pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const common = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            };
+
+            const pr = context.payload.pull_request;
+            const number = pr.number;
+            const author = pr.user.login;
+
+            // Marker so repeated runs do not post the same thanks twice.
+            const MARKER = '<!-- merge-thanks -->';
+
+            const { data: comments } = await github.rest.issues.listComments({
+              ...common,
+              issue_number: number,
+              per_page: 100,
+            });
+            const alreadyThanked = comments.some((comment) => (comment.body || '').includes(MARKER));
+            if (alreadyThanked) {
+              core.info(`PR #${number} already thanked. Skipping.`);
+              return;
+            }
+
+            await github.rest.issues.createComment({
+              ...common,
+              issue_number: number,
+              body: `${MARKER}\nThanks @${author}, your pull request has been merged. We appreciate your contribution!`,
+            });
+
+            core.info(`Thanked @${author} for merged PR #${number}.`);

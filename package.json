@@ -8,11 +8,21 @@
     "shared"
   ],
   "scripts": {
+    "dev": "npm run dev:backend & npm run dev:frontend & wait",
     "dev:backend": "npm run dev -w portal-backend",
     "dev:frontend": "npm run dev -w portal-frontend",
+    "start:backend": "npm run start -w portal-backend",
+    "build": "npm run build -w portal-frontend",
+    "seed:demo": "npm run seed:demo -w portal-backend",
+    "migrate:run": "npm run migrate:run -w portal-backend",
+    "migrate:show": "npm run migrate:show -w portal-backend",
+    "migrate:revert": "npm run migrate:revert -w portal-backend",
+    "migrate:generate": "npm run migrate:generate -w portal-backend --",
+    "migrate:create": "npm run migrate:create -w portal-backend --",
     "typecheck": "npm run typecheck -w portal-shared -w portal-backend -w portal-frontend",
     "test": "vitest run",
-    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts"
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
