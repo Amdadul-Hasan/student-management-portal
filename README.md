@@ -5,20 +5,22 @@ instructor login and no student accounts.
 
 ## Local development
 
-Backend:
+This is an npm workspaces monorepo (`backend`, `frontend`, `shared`). Install
+once from the repo root:
 ```
-cd backend
-cp .env.example .env   # edit ADMIN_USERNAME/ADMIN_PASSWORD/SESSION_SECRET
 npm install
-npm run seed:demo      # optional: adds 3 demo students to A1
-npm run start
+cp backend/.env.example backend/.env   # edit ADMIN_USERNAME/ADMIN_PASSWORD/SESSION_SECRET
+npm run seed:demo -w portal-backend    # optional: adds 3 demo students to A1
+```
+
+Backend (TypeScript, run with tsx):
+```
+npm run dev:backend
 ```
 
 Frontend (separate terminal):
 ```
-cd frontend
-npm install
-npm run dev
+npm run dev:frontend
 ```
 
 Visit the Vite URL for the student-facing pages (`/attendance`, `/exam/:token`)
@@ -26,9 +28,11 @@ and the instructor pages (`/login`, `/dashboard`, `/sessions`, `/students`, `/ex
 
 ## Running tests
 
+From the repo root:
 ```
-cd backend
-npm test
+npm run typecheck   # tsc --noEmit for shared, backend and frontend
+npm test            # vitest (backend API and shared unit tests)
+npm run test:e2e    # playwright, headless (needs `npx playwright install chromium` once)
 ```
 
 ## Production deployment (VPS)
@@ -40,8 +44,9 @@ npm test
    (`build-essential`/`python3`) to compile from source. `backend/data.sqlite`
    is created automatically on first run — don't manually copy it between
    environments.
-2. `cd backend && npm install --production`
-3. `cd frontend && npm install && npm run build` (outputs `frontend/dist`)
+2. From the repo root: `npm install` (the backend runs TypeScript via `tsx`, a
+   dev dependency, so do not use `--production`).
+3. `npm run build -w portal-frontend` (outputs `frontend/dist`)
 4. From the repo root: `pm2 start ecosystem.config.js`. This app must run as
    a single PM2 instance — see the comment in `ecosystem.config.js`.
 5. Copy `nginx.conf.example` to your Nginx sites-available, update `server_name`
