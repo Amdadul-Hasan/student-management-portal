@@ -6,6 +6,8 @@ import type {
   CreateSessionResult,
   DashboardRow,
   DeleteStudentResult,
+  Exam,
+  ExamUpdateInput,
   ExamListItem,
   ExamPublic,
   ExamSubmissionRow,
@@ -80,6 +82,9 @@ export const api = {
 
   createExam: (title: string, questions: Question[], starts_at: string, ends_at: string, story: string | null) =>
     request<CreateExamResult>('/exams', { method: 'POST', body: { title, questions, starts_at, ends_at, story } }),
+  getExam: (id: number) => request<Exam>(`/exams/${id}/detail`),
+  updateExam: (id: number, body: ExamUpdateInput) =>
+    request<CreateExamResult>(`/exams/${id}`, { method: 'PUT', body }),
   getExams: () => request<ExamListItem[]>('/exams'),
   getExamSubmissions: (id: number) => request<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
 

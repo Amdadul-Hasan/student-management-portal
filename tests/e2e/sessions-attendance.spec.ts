@@ -26,7 +26,7 @@ test('start a session, students mark attendance, then close it', async ({ page, 
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText(/Active session: B1 \(10 marks\)/)).toBeVisible();
   await expect(page.getByText(/^Present: —/)).toBeVisible();
-  await expect(page.getByText(/^Absent:.*2001.*2002/)).toBeVisible();
+  await expect(page.getByText(/^Absent: 2001, 2002$/)).toBeVisible();
 
   const student = await publicPage(browser, baseURL);
   await student.goto('/attendance');

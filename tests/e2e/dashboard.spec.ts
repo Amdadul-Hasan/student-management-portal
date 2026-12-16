@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { WEB_URL } from './ports';
 import {
   closeActiveSessions, createExam, markAttendance, seedStudent, selectOption, startSession, submitExam,
 } from './helpers';
@@ -13,9 +14,9 @@ test('dashboard shows attendance percentage and exam score per student', async (
   // Two sessions: Dana attends the first only. Drew never attends.
   const first = await startSession(request, 'C2');
   await markAttendance(request, '4001');
-  await request.patch(`/api/sessions/${first.id}/close`);
+  await request.patch(`${WEB_URL}/api/sessions/${first.id}/close`);
   const second = await startSession(request, 'C2');
-  await request.patch(`/api/sessions/${second.id}/close`);
+  await request.patch(`${WEB_URL}/api/sessions/${second.id}/close`);
 
   const exam = await createExam(request, 'E2E Dashboard Exam', [
     { question: 'Pick one', options: ['yes', 'no'], answer: 0, marks: 4 },

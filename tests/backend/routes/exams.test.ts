@@ -405,3 +405,91 @@ describe('exam window', () => {
     expect(expectSuccess(await submit('t-legacy', { roll_number: roll, answers: [0, 2] }))).toEqual({ score: 5, max_score: 5 });
   });
 });
+
+describe('EXAM-01: edit an exam', () => {
+  const futureWindow = () => ({ starts_at: minutesFromNow(30), ends_at: minutesFromNow(90) });
+  const createEditable = async (window = futureWindow()) => {
+    const body = { title: 'Editable exam', questions: sampleQuestions, ...window, story: '# Before' };
+    const exam = expectSuccess(await t.admin.post('/api/exams').send(body), 201);
+    return { exam, body };
+  };
+  const update = (id: number | string, body: object) => t.admin.put(`/api/exams/${id}`).send(body);
+  const detail = async (id: number) => expectSuccess(await t.admin.get(`/api/exams/${id}/detail`));
+
+  it('allows all fields to change before opening and preserves the public link', async () => {
+    const { exam, body } = await createEditable();
+    const questions = [{ question: 'New Q', options: ['A', 'B', 'C'], answer: 1, marks: 7 }];
+    const next = { ...body, title: 'Renamed exam', questions, story: '  ', starts_at: minutesFromNow(40), ends_at: minutesFromNow(100) };
+    expect(expectSuccess(await update(exam.id, next))).toEqual({ id: exam.id, title: next.title, share_token: exam.share_token });
+    expect(await detail(exam.id)).toMatchObject({ ...next, story: null, share_token: exam.share_token });
+    expect(expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`))).toMatchObject({ title: next.title, questions: [], story: null });
+  });
+
+  it('allows wording edits after opening and leaves existing and subsequent scores intact', async () => {
+    const { exam, body } = await createEditable(openWindow());
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: roll, answers: [0, 2] }))).toEqual({ score: 5, max_score: 5 });
+
+    const questions = body.questions.map((q) => ({ ...q, question: `${q.question} corrected`, options: q.options.map((o) => `${o} corrected`) }));
+    const next = { ...body, title: 'Corrected title', story: '# Corrected', questions };
+    expectSuccess(await update(exam.id, next));
+    expect(await detail(exam.id)).toMatchObject({ ...next, share_token: exam.share_token });
+    expect(expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`))).toEqual({
+      title: next.title, story: next.story, starts_at: body.starts_at, ends_at: body.ends_at,
+      questions: questions.map(({ answer, ...q }) => q),
+    });
+    expect((await t.db.getRepository(ExamSubmissionEntity).findOneByOrFail({ exam_id: exam.id })).score).toBe(5);
+    const other = nextRoll();
+    await insertStudent(t.db, other);
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: other, answers: [0, 2] }))).toEqual({ score: 5, max_score: 5 });
+  });
+
+  it.each([
+    ['answer', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [{ ...body.questions[0], answer: 1 }, body.questions[1]] })],
+    ['marks', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [{ ...body.questions[0], marks: 10 }, body.questions[1]] })],
+    ['question count', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [body.questions[0]] })],
+    ['option count', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [{ ...body.questions[0], options: ['A', 'B', 'C'] }, body.questions[1]] })],
+    ['start time', () => ({ starts_at: minutesFromNow(30) })],
+    ['end time', () => ({ ends_at: minutesFromNow(120) })],
+    ['extra question fields', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [{ ...body.questions[0], note: 'changed' }, body.questions[1]] })],
+  ] as const)('rejects a change to %s after opening without writing anything', async (_name, change) => {
+    const { exam, body } = await createEditable(openWindow());
+    expectFailure(await update(exam.id, { ...body, title: 'Must not save', ...change(body) }), 409, /after the exam has started/);
+    expect(await detail(exam.id)).toMatchObject({ ...body, share_token: exam.share_token });
+  });
+
+  it('returns 401 for anonymous detail and update, and 404 for missing or malformed IDs', async () => {
+    const { exam, body } = await createEditable();
+    expectFailure(await request(t.app).get(`/api/exams/${exam.id}/detail`), 401, 'Not authenticated');
+    expectFailure(await request(t.app).put(`/api/exams/${exam.id}`).send(body), 401, 'Not authenticated');
+    for (const id of ['99999999', 'not-an-id']) {
+      expectFailure(await t.admin.get(`/api/exams/${id}/detail`), 404, 'Exam not found');
+      expectFailure(await update(id, body), 404, 'Exam not found');
+    }
+  });
+
+  it('applies the create schema with strict types and rejects an invalid time window', async () => {
+    const { exam, body } = await createEditable();
+    expectFailure(await update(exam.id, { ...body, questions: [{ ...body.questions[0], marks: '2' }] }), 400, /marks/);
+    expectFailure(await update(exam.id, { ...body, questions: [] }), 400, 'questions must be a non-empty array');
+    expectFailure(await update(exam.id, { ...body, ends_at: body.starts_at }), 400, 'ends_at must be after starts_at');
+    expectFailure(await update(exam.id, { ...body, starts_at: null }), 400, /date-time/);
+    expect(await detail(exam.id)).toMatchObject(body);
+  });
+
+  it('treats legacy null times as started, but allows wording changes with null times preserved', async () => {
+    const id = await insertRow(t.db, ExamEntity, { title: 'Legacy', questions: JSON.stringify(sampleQuestions), share_token: 'legacy-edit' });
+    const body = { title: 'Legacy corrected', questions: sampleQuestions, starts_at: null, ends_at: null, story: ' ' };
+    expectSuccess(await update(id, body));
+    expect(await detail(id)).toMatchObject({ ...body, story: null, share_token: 'legacy-edit' });
+    expectFailure(await update(id, { ...body, ...futureWindow() }), 409, /times/);
+    expectFailure(await update(id, { ...body, questions: [{ ...sampleQuestions[0], answer: 1 }, sampleQuestions[1]] }), 409, /answers/);
+  });
+
+  it('locks closed exams and accepts equivalent timestamps with an explicit UTC offset', async () => {
+    const { exam, body } = await createEditable({ starts_at: minutesFromNow(-90), ends_at: minutesFromNow(-30) });
+    expectSuccess(await update(exam.id, { ...body, title: 'Closed corrected', starts_at: body.starts_at.replace('Z', '+00:00') }));
+    expectFailure(await update(exam.id, { ...body, questions: [{ ...body.questions[0], marks: 10 }, body.questions[1]] }), 409, /marks/);
+  });
+});

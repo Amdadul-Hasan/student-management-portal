@@ -353,6 +353,8 @@ tbody tr:hover { background: var(--page); }
 .stat { display: flex; flex-direction: column; }
 .stat-value { font-size: 36px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat-label { color: var(--mute); font-size: 14px; }
+.live-roll { margin-top: 8px; }
+.live-roll p { margin: 4px 0; }
 
 /* Exam taking */
 .exam-form { max-width: 760px; margin: 6vh auto; padding: 0 var(--margin); }
@@ -460,3 +462,13 @@ tbody tr:hover { background: var(--page); }
   .toolbar input { flex-basis: 100%; max-width: none; }
   .page > form, .page > .active-session, .card, .question { padding: 20px; }
 }
+
+/* Exam question editor */
+.exam-form-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.exam-question-editor { margin: 16px 0; }
+.exam-question-fields { border: 1px solid var(--line); margin: 0 0 16px; padding: 16px; min-width: 0; }
+.exam-question-fields legend { font-weight: 600; padding: 0 8px; }
+.exam-option-editor { margin-bottom: 16px; }
+.exam-correct-option { display: inline-flex; align-items: center; margin: 0 12px 8px 0; }
+.exam-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.exam-form-fields :disabled { opacity: 0.6; cursor: not-allowed; }

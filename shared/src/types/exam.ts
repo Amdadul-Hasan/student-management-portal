@@ -39,7 +39,13 @@ export interface ExamInput {
   story?: string | null;
 }
 
-// POST /exams (201)
+// Body of PUT /exams/:id. Existing legacy null times may be preserved.
+export interface ExamUpdateInput extends Omit<ExamInput, 'starts_at' | 'ends_at'> {
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+// POST /exams (201) and PUT /exams/:id (200)
 export interface CreateExamResult {
   id: number;
   title: string;
