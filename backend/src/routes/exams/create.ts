@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { DataSource } from 'typeorm';
-import { createReply, type CreateExamResult } from 'portal-shared';
+import { createReply, normalizeQuestions, type CreateExamResult } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { ExamEntity } from '../../schemas';
 import { generateToken } from '../../util/token';
@@ -32,10 +32,7 @@ router.post('/exams', requireAdmin, async (req, res) => {
   if (error) return createReply(res, 400, { error: error.details[0].message });
 
   const { title } = req.body;
-  const questions = (req.body.questions as Array<Record<string, unknown>>).map((q) => ({
-    ...q,
-    type: q.type ?? 'single',
-  }));
+  const questions = normalizeQuestions(req.body.questions);
   // Stored as UTC so comparisons don't depend on the offset the client sent.
   const starts_at = new Date(req.body.starts_at).toISOString();
   const ends_at = new Date(req.body.ends_at).toISOString();

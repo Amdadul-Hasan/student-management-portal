@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
   createReply,
   gradeSubmission,
+  normalizeQuestions,
   parseQuestions,
   type ExamRow,
   type ExamUpdateInput,
@@ -53,11 +54,7 @@ router.put('/exams/:id', requireAdmin, async (req, res) => {
   const { error } = updateBodySchema.validate(req.body ?? {}, { abortEarly: true, convert: false });
   if (error) return createReply(res, 400, { error: error.details[0].message });
 
-  const questions = (req.body.questions as Question[]).map((q) => ({
-    ...q,
-    type: q.type ?? 'single',
-  }));
-  const body: ExamUpdateInput = { ...req.body, questions };
+  const body: ExamUpdateInput = { ...req.body, questions: normalizeQuestions(req.body.questions) };
   const starts_at = body.starts_at === null ? null : new Date(body.starts_at).toISOString();
   const ends_at = body.ends_at === null ? null : new Date(body.ends_at).toISOString();
   const story = body.story?.trim() ? body.story : null;

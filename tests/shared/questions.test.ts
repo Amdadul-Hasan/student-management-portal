@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuestions } from 'portal-shared';
+import { normalizeQuestions, parseQuestions } from 'portal-shared';
 
 describe('parseQuestions', () => {
   it('fills in type "single" when missing on legacy questions', () => {
@@ -37,5 +37,19 @@ describe('parseQuestions', () => {
   it('handles an empty array and throws on invalid JSON', () => {
     expect(parseQuestions('[]')).toEqual([]);
     expect(() => parseQuestions('not json')).toThrow();
+  });
+});
+
+describe('normalizeQuestions', () => {
+  it('defaults missing type to "single", keeps explicit "single", and preserves extra fields', () => {
+    const input = [
+      { question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
+      { type: 'single' as const, question: 'Q2', options: ['C', 'D'], answer: 1, marks: 3, note: 'extra' },
+    ];
+
+    expect(normalizeQuestions(input)).toEqual([
+      { type: 'single', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
+      { type: 'single', question: 'Q2', options: ['C', 'D'], answer: 1, marks: 3, note: 'extra' },
+    ]);
   });
 });
