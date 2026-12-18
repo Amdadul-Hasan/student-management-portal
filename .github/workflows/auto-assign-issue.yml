@@ -22,7 +22,12 @@ jobs:
             const body = (context.payload.comment.body || '').toLowerCase();
             const wantsAssignment = triggers.some((word) => body.includes(word));
 
-            if (!wantsAssignment) {
+            // "not interested" and "unassign" also contain the trigger words above.
+            // Leave those to the auto-unassign workflow.
+            const withdrawals = ['not interested', 'no longer interested', 'unassign'];
+            const isWithdrawal = withdrawals.some((phrase) => body.includes(phrase));
+
+            if (!wantsAssignment || isWithdrawal) {
               core.info('Comment does not request assignment. Skipping.');
               return;
             }

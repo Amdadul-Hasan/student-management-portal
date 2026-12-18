@@ -1,0 +1,58 @@
+name: Auto Unassign Issue
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  auto-unassign:
+    # Only run on comments made on issues (not pull requests).
+    if: ${{ !github.event.issue.pull_request }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Unassign commenter who is no longer interested
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const triggers = ['not interested', 'no longer interested', 'unassign'];
+            const body = (context.payload.comment.body || '').toLowerCase();
+            const wantsUnassign = triggers.some((phrase) => body.includes(phrase));
+
+            if (!wantsUnassign) {
+              core.info('Comment does not request unassignment. Skipping.');
+              return;
+            }
+
+            const issue = context.payload.issue;
+            const commenter = context.payload.comment.user.login;
+            const common = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+            };
+
+            // Only the assignee can drop their own assignment.
+            const isAssignee = (issue.assignees || []).some(
+              (assignee) => assignee.login.toLowerCase() === commenter.toLowerCase(),
+            );
+
+            if (!isAssignee) {
+              core.info(`${commenter} is not assigned to issue #${issue.number}. Skipping.`);
+              return;
+            }
+
+            await github.rest.issues.removeAssignees({
+              ...common,
+              assignees: [commenter],
+            });
+
+            await github.rest.issues.createComment({
+              ...common,
+              body: `Hi @${commenter}, you have been unassigned from this issue. Thanks for letting us know, it is now open for others.`,
+            });
+
+            core.info(`Unassigned ${commenter} from issue #${issue.number}.`);
