@@ -21,6 +21,8 @@ import exportAttendance from './routes/sessions/export';
 import attendanceStatus from './routes/attendance/status';
 import markAttendance from './routes/attendance/mark';
 import createExam from './routes/exams/create';
+import updateExam from './routes/exams/update';
+import getExamDetail from './routes/exams/detail';
 import listExams from './routes/exams/list';
 import examSubmissions from './routes/exams/submissions';
 import exportSubmissions from './routes/exams/export';
@@ -126,8 +128,10 @@ export function createApp(db: DataSource): Express {
   app.use('/api', attendanceStatus);
   app.use('/api', markAttendance);
 
-  // Order matters: '/exams/:id/submissions' and '/exams/:id/export' must be registered before '/exams/:token'.
+  // Keep admin exam routes before the public token route.
   app.use('/api', createExam);
+  app.use('/api', updateExam);
+  app.use('/api', getExamDetail);
   app.use('/api', listExams);
   app.use('/api', examSubmissions);
   app.use('/api', exportSubmissions);
