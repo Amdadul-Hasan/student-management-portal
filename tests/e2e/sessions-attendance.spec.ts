@@ -25,8 +25,12 @@ test('start a session, students mark attendance, then close it', async ({ page, 
   await selectOption(page, 'Section', 'B1');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText(/Active session: B1 \(10 marks\)/)).toBeVisible();
-  await expect(page.getByText(/^Present: —/)).toBeVisible();
-  await expect(page.getByText(/^Absent:.*2001.*2002/)).toBeVisible();
+  // The active-session panel shows counts in SessionStats, not a roll-number list.
+  const statValue = (label: string) => page.locator('.stat').filter({
+    has: page.locator('.stat-label', { hasText: new RegExp(`^${label}$`) }),
+  }).locator('.stat-value');
+  await expect(statValue('Present')).toHaveText('0');
+  await expect(statValue('Absent')).toHaveText('2');
 
   const student = await publicPage(browser, baseURL);
   await student.goto('/attendance');
@@ -46,10 +50,10 @@ test('start a session, students mark attendance, then close it', async ({ page, 
   await expect(student.getByText('Attendance marked for roll 2001')).toBeVisible();
   await student.context().close();
 
-  // The admin page lists who is present and absent (reload instead of waiting for the 5s poll).
+  // The admin page counts who is present and absent (reload instead of waiting for the 5s poll).
   await page.reload();
-  await expect(page.getByText(/^Present: 2001$/)).toBeVisible();
-  await expect(page.getByText(/^Absent: 2002$/)).toBeVisible();
+  await expect(statValue('Present')).toHaveText('1');
+  await expect(statValue('Absent')).toHaveText('1');
   await expect(page.getByText('1/2 present').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Close Session' }).click();
