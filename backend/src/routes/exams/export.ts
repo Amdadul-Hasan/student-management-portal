@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import writeXlsxFile from 'write-excel-file/node';
-import { createReply, gradeSubmission, type Question } from 'portal-shared';
+import { createReply, gradeSubmission, parseQuestions } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../schemas';
 import { toId } from '../../util/id';
@@ -31,7 +31,7 @@ router.get('/exams/:id/export', requireAdmin, async (req, res) => {
   // Roll numbers are text, so sort them as numbers here ('2' before '12313').
   rows.sort((a, b) => a.roll_number.localeCompare(b.roll_number, undefined, { numeric: true }));
 
-  const { maxScore } = gradeSubmission(JSON.parse(exam.questions) as Question[], []);
+  const { maxScore } = gradeSubmission(parseQuestions(exam.questions), []);
   const header = ['roll', 'marks', 'total', 'submittedAt'].map((value) => ({ value, fontWeight: 'bold' as const }));
   const body = rows.map((r) => [
     { value: r.roll_number },

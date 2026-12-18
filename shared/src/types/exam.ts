@@ -1,13 +1,19 @@
-// One MCQ. `answer` is the index into `options`.
-export interface Question {
+// One single-choice MCQ. `answer` is the index into `options`.
+export interface SingleQuestion {
+  type: 'single';
   question: string;
   options: string[];
   answer: number;
   marks: number;
 }
 
+// Union of all supported question shapes (extended by later issues).
+export type Question = SingleQuestion;
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
 // Question as shown to students: no answer key.
-export type PublicQuestion = Omit<Question, 'answer'>;
+export type PublicQuestion = DistributiveOmit<Question, 'answer'>;
 
 // Row of the exams table (questions is stored as JSON text).
 export interface ExamRow {

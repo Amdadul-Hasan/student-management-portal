@@ -1,6 +1,6 @@
 import Joi from 'joi';
 import { Router } from 'express';
-import { createReply, type DashboardRow, type Question, type Section } from 'portal-shared';
+import { createReply, parseQuestions, type DashboardRow, type Section } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { AttendanceEntity, ExamEntity, ExamSubmissionEntity, SessionEntity, StudentEntity } from '../../schemas';
 
@@ -48,7 +48,7 @@ router.get('/dashboard', requireAdmin, async (req, res) => {
 
   const exams = await db.getRepository(ExamEntity).find({ select: { questions: true } });
   const totalPossible = exams.reduce((sum, e) => {
-    const questions: Question[] = JSON.parse(e.questions);
+    const questions = parseQuestions(e.questions);
 
     return sum + questions.reduce((s, q) => s + q.marks, 0);
   }, 0);

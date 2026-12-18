@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
   createReply,
   gradeSubmission,
+  parseQuestions,
   type ExamRow,
   type ExamUpdateInput,
   type Question,
@@ -19,7 +20,7 @@ import { updateBodySchema } from './schema';
 export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 'ends_at'>, next: ExamUpdateInput): string | null {
   if (exam.starts_at !== next.starts_at || exam.ends_at !== next.ends_at) return 'Cannot change exam times after the exam has started';
 
-  const previous = JSON.parse(exam.questions) as Question[];
+  const previous = parseQuestions(exam.questions);
   if (previous.length !== next.questions.length) return 'Cannot change the number of questions after the exam has started';
 
   for (const [i, old] of previous.entries()) {
@@ -52,7 +53,11 @@ router.put('/exams/:id', requireAdmin, async (req, res) => {
   const { error } = updateBodySchema.validate(req.body ?? {}, { abortEarly: true, convert: false });
   if (error) return createReply(res, 400, { error: error.details[0].message });
 
-  const body: ExamUpdateInput = req.body;
+  const questions = (req.body.questions as Question[]).map((q) => ({
+    ...q,
+    type: q.type ?? 'single',
+  }));
+  const body: ExamUpdateInput = { ...req.body, questions };
   const starts_at = body.starts_at === null ? null : new Date(body.starts_at).toISOString();
   const ends_at = body.ends_at === null ? null : new Date(body.ends_at).toISOString();
   const story = body.story?.trim() ? body.story : null;
@@ -69,7 +74,7 @@ router.put('/exams/:id', requireAdmin, async (req, res) => {
     return createReply(res, 400, { error: 'ends_at must be after starts_at' });
   }
 
-  const previousQuestions = JSON.parse(exam.questions) as Question[];
+  const previousQuestions = parseQuestions(exam.questions);
   const needsRegrade = gradingChanged(previousQuestions, body.questions);
 
   const regraded = await db.transaction(async (manager) => {

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Question } from 'portal-shared';
 
-export const emptyQuestion = (): Question => ({ question: '', options: ['', ''], answer: 0, marks: 1 });
+export const emptyQuestion = (): Question => ({ type: 'single', question: '', options: ['', ''], answer: 0, marks: 1 });
 
 interface Props {
   questions: Question[];

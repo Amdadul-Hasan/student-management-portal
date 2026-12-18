@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createReply, type ExamPublic, type Question } from 'portal-shared';
+import { createReply, parseQuestions, type ExamPublic, type PublicQuestion } from 'portal-shared';
 import { ExamEntity } from '../../schemas';
 import { notOpenYet } from '../../util/exam-timer';
 
@@ -18,7 +18,8 @@ router.get('/exams/:token', async (req, res) => {
   }
 
   // Answer keys never leave the server.
-  const questions = (JSON.parse(exam.questions) as Question[]).map((q) => ({
+  const questions: PublicQuestion[] = parseQuestions(exam.questions).map((q) => ({
+    type: q.type,
     question: q.question,
     options: q.options,
     marks: q.marks,

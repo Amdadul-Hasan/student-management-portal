@@ -1,7 +1,7 @@
 import Joi from 'joi';
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { createReply, gradeSubmission, type Question, type SubmitExamResult } from 'portal-shared';
+import { createReply, gradeSubmission, parseQuestions, type SubmitExamResult } from 'portal-shared';
 import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../schemas';
 import { SUBMIT_GRACE_SECONDS, notOpenYet, remainingSeconds } from '../../util/exam-timer';
 
@@ -80,7 +80,7 @@ router.post('/exams/:token/submit', submitLimiter, submitPerRollLimiter, async (
 
   if (remaining !== null && remaining < -SUBMIT_GRACE_SECONDS) return createReply(res, 403, { error: 'Time is up for this exam' });
 
-  const questions: Question[] = JSON.parse(exam.questions);
+  const questions = parseQuestions(exam.questions);
   const { score, maxScore } = gradeSubmission(questions, answers);
 
   try {

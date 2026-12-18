@@ -31,7 +31,11 @@ router.post('/exams', requireAdmin, async (req, res) => {
 
   if (error) return createReply(res, 400, { error: error.details[0].message });
 
-  const { title, questions } = req.body;
+  const { title } = req.body;
+  const questions = (req.body.questions as Array<Record<string, unknown>>).map((q) => ({
+    ...q,
+    type: q.type ?? 'single',
+  }));
   // Stored as UTC so comparisons don't depend on the offset the client sent.
   const starts_at = new Date(req.body.starts_at).toISOString();
   const ends_at = new Date(req.body.ends_at).toISOString();

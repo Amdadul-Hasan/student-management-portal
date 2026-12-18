@@ -50,7 +50,7 @@ describe('POST /api/exams', () => {
     expect(typeof data.id).toBe('number');
     expect(data.share_token).toBe('quiz-1');
     const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: data.id });
-    expect(JSON.parse(stored.questions)).toEqual(sampleQuestions);
+    expect(JSON.parse(stored.questions)).toEqual(sampleQuestions.map((q) => ({ type: 'single', ...q })));
   });
 
   it('builds a readable share token from the title, unique across exams', async () => {
@@ -81,6 +81,9 @@ describe('POST /api/exams', () => {
     it('a blank question text', () => bad([{ question: '   ', options: ['A', 'B'], answer: 0, marks: 2 }], /question/));
     it('a missing question text', () => bad([{ options: ['A', 'B'], answer: 0, marks: 2 }], /question/));
     it('a non-object question', () => bad(['Q1'], /question|must be of type object/));
+    it('an invalid question type', () => bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
+    it('an empty question type', () => bad([{ type: '', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
+    it('a non-string question type', () => bad([{ type: 123, question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
   });
 
   it('rejects a missing title or missing questions', async () => {
@@ -94,7 +97,14 @@ describe('POST /api/exams', () => {
     const q = [{ question: ' Q1 ', options: ['A', ''], answer: 1, marks: 1.5, note: 'extra' }];
     const exam = await createExam(q);
     const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
-    expect(JSON.parse(stored.questions)).toEqual(q);
+    expect(JSON.parse(stored.questions)).toEqual(q.map((item) => ({ type: 'single', ...item })));
+  });
+
+  it('accepts an explicit type: "single" and stores it', async () => {
+    const typed = sampleQuestions.map((q) => ({ type: 'single', ...q }));
+    const exam = await createExam(typed);
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
+    expect(JSON.parse(stored.questions)).toEqual(typed);
   });
 });
 
@@ -185,8 +195,8 @@ describe('GET /api/exams/:token (public)', () => {
     const data = expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`));
     expect(data.title).toBe('Quiz 1');
     expect(data.questions).toEqual([
-      { question: 'Q1', options: ['A', 'B'], marks: 2 },
-      { question: 'Q2', options: ['A', 'B', 'C'], marks: 3 },
+      { type: 'single', question: 'Q1', options: ['A', 'B'], marks: 2 },
+      { type: 'single', question: 'Q2', options: ['A', 'B', 'C'], marks: 3 },
     ]);
     expect(JSON.stringify(data)).not.toContain('answer');
   });
@@ -437,7 +447,7 @@ describe('EXAM-01: edit an exam', () => {
     expect(await detail(exam.id)).toMatchObject({ ...next, share_token: exam.share_token });
     expect(expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`))).toEqual({
       title: next.title, story: next.story, starts_at: body.starts_at, ends_at: body.ends_at,
-      questions: questions.map(({ answer, ...q }) => q),
+      questions: questions.map(({ answer, ...q }) => ({ type: 'single', ...q })),
     });
     expect((await t.db.getRepository(ExamSubmissionEntity).findOneByOrFail({ exam_id: exam.id })).score).toBe(5);
     const other = nextRoll();
@@ -574,5 +584,37 @@ describe('EXAM-02: fix answers and marks after start with regrading', () => {
 
     expectFailure(await update(exam.id, { ...body, questions: [body.questions[0]] }), 409, /number of questions/);
     expect((await t.db.getRepository(ExamSubmissionEntity).findOneByOrFail({ exam_id: exam.id })).score).toBe(5);
+  });
+});
+
+describe('legacy questions without type', () => {
+  it('loads publicly with type "single", grades submissions identically, and exports max score', async () => {
+    const [r1, r2] = [nextRoll(), nextRoll()];
+    await insertStudent(t.db, r1, 'A1', 'Legacy One');
+    await insertStudent(t.db, r2, 'A1', 'Legacy Two');
+    const examId = await insertRow(t.db, ExamEntity, {
+      title: 'Old Exam',
+      questions: JSON.stringify(sampleQuestions),
+      share_token: 't-old-no-type',
+    });
+
+    const pub = expectSuccess(await request(t.app).get('/api/exams/t-old-no-type'));
+    expect(pub.questions).toEqual([
+      { type: 'single', question: 'Q1', options: ['A', 'B'], marks: 2 },
+      { type: 'single', question: 'Q2', options: ['A', 'B', 'C'], marks: 3 },
+    ]);
+    expect(JSON.stringify(pub)).not.toContain('answer');
+
+    expect(expectSuccess(await t.admin.get(`/api/exams/${examId}/detail`)).questions).toEqual(
+      sampleQuestions.map((q) => ({ type: 'single', ...q })),
+    );
+
+    expect(expectSuccess(await submit('t-old-no-type', { roll_number: r1, answers: [0, 2] }))).toEqual({ score: 5, max_score: 5 });
+    expect(expectSuccess(await submit('t-old-no-type', { roll_number: r2, answers: [0, 1] }))).toEqual({ score: 2, max_score: 5 });
+
+    const res = await t.admin.get(`/api/exams/${examId}/export`).buffer(true).parse(binary);
+    expect(res.status).toBe(200);
+    const [, first] = readXlsx(res.body);
+    expect(first[2]).toBe(5);
   });
 });

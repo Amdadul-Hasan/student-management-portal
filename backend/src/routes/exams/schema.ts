@@ -8,6 +8,11 @@ export const bodySchema = Joi.object({
   }),
   questions: Joi.array().min(1).required().items(
     Joi.object({
+      type: Joi.string().valid('single').messages({
+        'string.base': '"type" must be "single"',
+        'string.empty': '"type" must be "single"',
+        'any.only': '"type" must be "single"',
+      }),
       // non-empty once trimmed; pattern (not .trim()) so the stored text stays as sent
       question: Joi.string().pattern(/\S/).required().messages({
         'any.required': '"question" must be a non-empty string',
