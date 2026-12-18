@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { WEB_URL } from './ports';
 import { ADMIN_PASSWORD, ADMIN_USERNAME } from './env';
 
 // These tests start logged out (the other specs share the login from global setup).
@@ -19,7 +18,7 @@ test('unauthenticated visit redirects to login', async ({ page }) => {
 });
 
 test('unauthenticated API call is rejected with the error envelope', async ({ request }) => {
-  const res = await request.get(`${WEB_URL}/api/students`);
+  const res = await request.get('/api/students');
   expect(res.status()).toBe(401);
   expect(await res.json()).toEqual({ success: false, data: null, error: 'Not authenticated' });
 });

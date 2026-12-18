@@ -1,5 +1,5 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
-import { SECTIONS, type Section, type SessionDetail, type SessionListItem } from 'portal-shared';
+import { SECTIONS, type Section, type SessionListItem } from 'portal-shared';
 import { api } from '../api';
 import Select from '../components/Select';
 import TimePicker from '../components/TimePicker';
@@ -19,7 +19,6 @@ export default function SessionsPage() {
   const [maxMarks, setMaxMarks] = useState('10');
   const [expiresAt, setExpiresAt] = useState('');
   const [active, setActive] = useState<SessionListItem | null>(null);
-  const [activeDetail, setActiveDetail] = useState<SessionDetail | null>(null);
   const [error, setError] = useState('');
   const [filterSection, setFilterSection] = useState<Section | ''>('');
   const [filterName, setFilterName] = useState('');
@@ -27,13 +26,7 @@ export default function SessionsPage() {
   function load() {
     api.getSessions().then((list) => {
       setSessions(list);
-      const activeSession = list.find((s) => s.status === 'active') || null;
-      setActive(activeSession);
-      if (activeSession) {
-        api.getSession(activeSession.id).then(setActiveDetail).catch((err: Error) => setError(err.message));
-      } else {
-        setActiveDetail(null);
-      }
+      setActive(list.find((s) => s.status === 'active') || null);
     }).catch((err: Error) => setError(err.message));
   }
 
@@ -106,12 +99,6 @@ export default function SessionsPage() {
             total={active.total_students}
           />
           <button className="btn-dark" onClick={() => close(active.id)}>Close Session</button>
-          {activeDetail && activeDetail.id === active.id && (
-            <div className="live-roll">
-              <p>Present: {activeDetail.present.length ? activeDetail.present.join(', ') : '—'}</p>
-              <p>Absent: {activeDetail.absent.length ? activeDetail.absent.join(', ') : '—'}</p>
-            </div>
-          )}
         </div>
       )}
       <div className="card">

@@ -353,8 +353,6 @@ tbody tr:hover { background: var(--page); }
 .stat { display: flex; flex-direction: column; }
 .stat-value { font-size: 36px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat-label { color: var(--mute); font-size: 14px; }
-.live-roll { margin-top: 8px; }
-.live-roll p { margin: 4px 0; }
 
 /* Exam taking */
 .exam-form { max-width: 760px; margin: 6vh auto; padding: 0 var(--margin); }

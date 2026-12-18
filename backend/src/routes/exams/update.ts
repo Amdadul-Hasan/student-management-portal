@@ -18,8 +18,9 @@ export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 
     const updated = next.questions[i];
     if (old.options.length !== updated.options.length) return 'Cannot change the number of options after the exam has started';
 
-    const { question: _oldText, options: _oldOptions, ...oldLocked } = old;
-    const { question: _newText, options: _newOptions, ...newLocked } = updated;
+    // Blank the editable wording fields; every other field (including extras) stays locked.
+    const oldLocked = { ...old, question: '', options: [] };
+    const newLocked = { ...updated, question: '', options: [] };
     if (!isDeepStrictEqual(oldLocked, newLocked)) return 'Cannot change answers, marks or other question fields after the exam has started';
   }
 
