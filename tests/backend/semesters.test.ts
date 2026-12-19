@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import 'reflect-metadata';
 import type { DataSource } from 'typeorm';
 import { createDb } from '../../backend/src/db';
-import { SemesterEntity } from '../../backend/src/schemas';
+import { ExamEntity, SemesterEntity, SessionEntity, StudentEntity } from '../../backend/src/schemas';
 import { AddSemesters1797616335384 } from '../../backend/src/migrations/1797616335384-AddSemesters';
 import { getActiveSemester, setActiveSemester } from '../../backend/src/util/semester';
 import { insertRow } from './helpers';
@@ -70,6 +70,27 @@ describe('semesters', () => {
 
       await migration.up(runner);
       expect(await runner.hasTable('semesters')).toBe(true);
+      expect(await activeRows()).toHaveLength(1);
+    } finally {
+      await runner.release();
+    }
+  });
+
+  it('keeps existing students, sessions and exams when the migration runs', async () => {
+    const runner = db.createQueryRunner();
+    try {
+      const migration = new AddSemesters1797616335384();
+      await migration.down(runner);
+
+      await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
+      await insertRow(db, SessionEntity, { section: 'A1', max_marks: 10 });
+      await insertRow(db, ExamEntity, { title: 't', questions: '[]', share_token: 'tok' });
+
+      await migration.up(runner);
+
+      expect(await db.getRepository(StudentEntity).count()).toBe(1);
+      expect(await db.getRepository(SessionEntity).count()).toBe(1);
+      expect(await db.getRepository(ExamEntity).count()).toBe(1);
       expect(await activeRows()).toHaveLength(1);
     } finally {
       await runner.release();
