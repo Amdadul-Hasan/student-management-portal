@@ -181,11 +181,11 @@ test('EXAM-01: edit a future exam, preserve its link, then lock its grading fiel
   await expect(page.getByRole('button', { name: 'Create Exam' })).toBeVisible();
 
   await updated.getByRole('button', { name: 'Edit' }).click();
-  await expect(page.getByText(/Only title, story, question text/)).toBeVisible();
+  await expect(page.getByText(/Changing answers or marks will regrade existing submissions/)).toBeVisible();
   await expect(page.getByLabel('Opens at')).toBeDisabled();
   await expect(page.getByLabel('Closes at')).toBeDisabled();
-  await expect(first.getByLabel('Question 1 marks')).toBeDisabled();
-  await expect(first.getByRole('radio', { name: 'Correct option 2' })).toBeDisabled();
+  await expect(first.getByLabel('Question 1 marks')).toBeEnabled();
+  await expect(first.getByRole('radio', { name: 'Correct option 2' })).toBeEnabled();
   await expect(first.getByRole('button', { name: 'Add option' })).toBeDisabled();
   await expect(first.getByRole('button', { name: 'Remove option 3' })).toBeDisabled();
   await expect(first.getByRole('button', { name: 'Remove question' })).toBeDisabled();
@@ -216,4 +216,57 @@ test('EXAM-01: edit a future exam, preserve its link, then lock its grading fiel
   } finally {
     await student.context().close();
   }
+});
+
+test('EXAM-02: confirm regrading when changing answers and marks after start', async ({ page, request, browser, baseURL }) => {
+  const title = 'E2E Regrade Exam';
+  await seedStudent(request, '3005', 'Regrade Alice', 'C1');
+  await seedStudent(request, '3006', 'Regrade Bob', 'C1');
+
+  await page.goto('/exams');
+  await page.getByPlaceholder('Exam title').fill(title);
+  await page.getByLabel('Opens at').fill(localInput(-1));
+  await page.getByLabel('Closes at').fill(localInput(60));
+  await fillQuestions(page);
+  await page.getByRole('button', { name: 'Create Exam' }).click();
+
+  const item = page.getByRole('listitem').filter({ hasText: title });
+  await expect(item).toBeVisible();
+  const link = await item.locator('code').innerText();
+
+  const submitAs = async (roll: string, answers: [string, string]) => {
+    const student = await publicPage(browser, baseURL);
+    try {
+      await student.goto(link);
+      await student.getByPlaceholder('Roll number').fill(roll);
+      await student.getByRole('button', { name: 'Start' }).click();
+      await student.getByRole('radio', { name: answers[0], exact: true }).check();
+      await student.getByRole('radio', { name: answers[1], exact: true }).check();
+      await student.getByRole('button', { name: 'Submit Exam' }).click();
+      await expect(student.getByText(/Your score:/)).toBeVisible();
+    } finally {
+      await student.context().close();
+    }
+  };
+
+  // Original key: Paris (2 marks), 4 (3 marks) -> Alice: 5, Bob: 3
+  await submitAs('3005', ['Paris', '4']);
+  await submitAs('3006', ['Rome', '4']);
+
+  await page.goto('/exams');
+  await item.getByRole('button', { name: 'Edit' }).click();
+  const first = page.getByRole('group', { name: 'Question 1', exact: true });
+  await first.getByRole('radio', { name: 'Correct option 2' }).check();
+  await first.getByLabel('Question 1 marks').fill('4');
+  await page.getByRole('button', { name: 'Save Changes' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('regrade 2 submissions');
+  await dialog.getByRole('button', { name: 'Save and regrade' }).click();
+
+  await expect(page.getByText('Regraded 2 submissions.')).toBeVisible();
+  await item.getByRole('link', { name: 'View submissions' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: '3005' })).toContainText('3 marks');
+  await expect(page.getByRole('listitem').filter({ hasText: '3006' })).toContainText('7 marks');
 });

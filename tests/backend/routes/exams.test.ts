@@ -420,7 +420,7 @@ describe('EXAM-01: edit an exam', () => {
     const { exam, body } = await createEditable();
     const questions = [{ question: 'New Q', options: ['A', 'B', 'C'], answer: 1, marks: 7 }];
     const next = { ...body, title: 'Renamed exam', questions, story: '  ', starts_at: minutesFromNow(40), ends_at: minutesFromNow(100) };
-    expect(expectSuccess(await update(exam.id, next))).toEqual({ id: exam.id, title: next.title, share_token: exam.share_token });
+    expect(expectSuccess(await update(exam.id, next))).toEqual({ id: exam.id, title: next.title, share_token: exam.share_token, regraded: 0 });
     expect(await detail(exam.id)).toMatchObject({ ...next, story: null, share_token: exam.share_token });
     expect(expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`))).toMatchObject({ title: next.title, questions: [], story: null });
   });
@@ -446,8 +446,6 @@ describe('EXAM-01: edit an exam', () => {
   });
 
   it.each([
-    ['answer', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [{ ...body.questions[0], answer: 1 }, body.questions[1]] })],
-    ['marks', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [{ ...body.questions[0], marks: 10 }, body.questions[1]] })],
     ['question count', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [body.questions[0]] })],
     ['option count', (body: Awaited<ReturnType<typeof createEditable>>['body']) => ({ questions: [{ ...body.questions[0], options: ['A', 'B', 'C'] }, body.questions[1]] })],
     ['start time', () => ({ starts_at: minutesFromNow(30) })],
@@ -484,12 +482,97 @@ describe('EXAM-01: edit an exam', () => {
     expectSuccess(await update(id, body));
     expect(await detail(id)).toMatchObject({ ...body, story: null, share_token: 'legacy-edit' });
     expectFailure(await update(id, { ...body, ...futureWindow() }), 409, /times/);
-    expectFailure(await update(id, { ...body, questions: [{ ...sampleQuestions[0], answer: 1 }, sampleQuestions[1]] }), 409, /answers/);
+    expectFailure(await update(id, { ...body, questions: [sampleQuestions[0]] }), 409, /number of questions/);
   });
 
-  it('locks closed exams and accepts equivalent timestamps with an explicit UTC offset', async () => {
+  it('locks closed exams on structure and times, and accepts equivalent timestamps with an explicit UTC offset', async () => {
     const { exam, body } = await createEditable({ starts_at: minutesFromNow(-90), ends_at: minutesFromNow(-30) });
     expectSuccess(await update(exam.id, { ...body, title: 'Closed corrected', starts_at: body.starts_at.replace('Z', '+00:00') }));
-    expectFailure(await update(exam.id, { ...body, questions: [{ ...body.questions[0], marks: 10 }, body.questions[1]] }), 409, /marks/);
+    expectFailure(await update(exam.id, { ...body, questions: [body.questions[0]] }), 409, /number of questions/);
+  });
+});
+
+describe('EXAM-02: fix answers and marks after start with regrading', () => {
+  const update = (id: number, body: object) => t.admin.put(`/api/exams/${id}`).send(body);
+  const createOpen = async () => {
+    const body = { title: 'Regrade exam', questions: sampleQuestions, ...openWindow(), story: null };
+    const exam = expectSuccess(await t.admin.post('/api/exams').send(body), 201) as {
+      id: number;
+      title: string;
+      share_token: string;
+    };
+    return { exam, body };
+  };
+
+  it('regrades all existing submissions from stored answers when a correct answer changes', async () => {
+    const { exam, body } = await createOpen();
+    const [r1, r2] = [nextRoll(), nextRoll()];
+    await insertStudent(t.db, r1, 'A1', 'Student One');
+    await insertStudent(t.db, r2, 'A1', 'Student Two');
+
+    // Original key: Q1=0 (2 marks), Q2=2 (3 marks).
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r1, answers: [0, 2] }))).toEqual({ score: 5, max_score: 5 });
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r2, answers: [1, 2] }))).toEqual({ score: 3, max_score: 5 });
+
+    // Flip Q1 answer from 0 to 1.
+    const nextQuestions = [{ ...body.questions[0], answer: 1 }, body.questions[1]];
+    const res = expectSuccess(await update(exam.id, { ...body, questions: nextQuestions }));
+    expect(res).toEqual({ id: exam.id, title: body.title, share_token: exam.share_token, regraded: 2 });
+
+    const rows = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/submissions`)) as { roll_number: string; score: number }[];
+    expect(rows.find((r) => r.roll_number === r1)?.score).toBe(3);
+    expect(rows.find((r) => r.roll_number === r2)?.score).toBe(5);
+
+    // Subsequent submissions use the updated answer key too.
+    const r3 = nextRoll();
+    await insertStudent(t.db, r3, 'A1', 'Student Three');
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r3, answers: [1, 2] }))).toEqual({ score: 5, max_score: 5 });
+  });
+
+  it('regrades submissions when marks change, including fractional marks', async () => {
+    const { exam, body } = await createOpen();
+    const [r1, r2] = [nextRoll(), nextRoll()];
+    await insertStudent(t.db, r1);
+    await insertStudent(t.db, r2);
+
+    await submit(exam.share_token, { roll_number: r1, answers: [0, 2] });
+    await submit(exam.share_token, { roll_number: r2, answers: [0, null] });
+
+    const nextQuestions = [
+      { ...body.questions[0], marks: 1.5 },
+      { ...body.questions[1], marks: 2.25 },
+    ];
+    const res = expectSuccess(await update(exam.id, { ...body, questions: nextQuestions }));
+    expect(res.regraded).toBe(2);
+
+    const rows = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/submissions`)) as { roll_number: string; score: number }[];
+    expect(rows.find((r) => r.roll_number === r1)?.score).toBeCloseTo(3.75);
+    expect(rows.find((r) => r.roll_number === r2)?.score).toBeCloseTo(1.5);
+  });
+
+  it('does not regrade when only wording changes or when there are zero submissions', async () => {
+    const { exam, body } = await createOpen();
+    // Answer change with zero submissions returns regraded: 0.
+    const changedKey = [{ ...body.questions[0], answer: 1 }, body.questions[1]];
+    expect(expectSuccess(await update(exam.id, { ...body, questions: changedKey })).regraded).toBe(0);
+
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    await submit(exam.share_token, { roll_number: roll, answers: [1, 2] });
+
+    // Wording-only change leaves regraded: 0 and keeps the score intact.
+    const wordingOnly = changedKey.map((q) => ({ ...q, question: `${q.question} edited` }));
+    expect(expectSuccess(await update(exam.id, { ...body, title: 'Reworded', questions: wordingOnly })).regraded).toBe(0);
+    expect((await t.db.getRepository(ExamSubmissionEntity).findOneByOrFail({ exam_id: exam.id })).score).toBe(5);
+  });
+
+  it('still rejects changing the number of questions after start and keeps scores untouched', async () => {
+    const { exam, body } = await createOpen();
+    const roll = nextRoll();
+    await insertStudent(t.db, roll);
+    await submit(exam.share_token, { roll_number: roll, answers: [0, 2] });
+
+    expectFailure(await update(exam.id, { ...body, questions: [body.questions[0]] }), 409, /number of questions/);
+    expect((await t.db.getRepository(ExamSubmissionEntity).findOneByOrFail({ exam_id: exam.id })).score).toBe(5);
   });
 });
