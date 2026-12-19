@@ -1,13 +1,14 @@
-import {Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import type { Term } from 'portal-shared';
 
 @Entity('semesters')
 @Unique(['term', 'year'])
-export class SemesterEntity{
-    @PrimaryGeneratedColumn({ type: 'integer' })
+export class SemesterEntity {
+  @PrimaryGeneratedColumn({ type: 'integer' })
   id!: number;
 
   @Column({ type: 'simple-enum', enum: ['Fall', 'Spring'] })
-  term!: 'Fall' | 'Spring';
+  term!: Term;
 
   @Column({ type: 'integer' })
   year!: number;

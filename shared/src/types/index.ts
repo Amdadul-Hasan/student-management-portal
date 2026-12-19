@@ -5,3 +5,4 @@ export * from './session';
 export * from './attendance';
 export * from './exam';
 export * from './dashboard';
+export * from './semester';
