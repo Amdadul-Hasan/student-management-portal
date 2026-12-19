@@ -45,11 +45,16 @@ export interface ExamUpdateInput extends Omit<ExamInput, 'starts_at' | 'ends_at'
   ends_at: string | null;
 }
 
-// POST /exams (201) and PUT /exams/:id (200)
+// POST /exams (201)
 export interface CreateExamResult {
   id: number;
   title: string;
   share_token: string;
+}
+
+// PUT /exams/:id (200)
+export interface UpdateExamResult extends CreateExamResult {
+  regraded: number;
 }
 
 // GET /exams item.

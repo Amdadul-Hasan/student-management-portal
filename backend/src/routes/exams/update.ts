@@ -1,13 +1,21 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Router } from 'express';
-import { createReply, type CreateExamResult, type ExamRow, type ExamUpdateInput, type Question } from 'portal-shared';
+import {
+  createReply,
+  gradeSubmission,
+  type ExamRow,
+  type ExamUpdateInput,
+  type Question,
+  type UpdateExamResult,
+} from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
-import { ExamEntity } from '../../schemas';
+import { ExamEntity, ExamSubmissionEntity } from '../../schemas';
 import { notOpenYet } from '../../util/exam-timer';
 import { toId } from '../../util/id';
 import { updateBodySchema } from './schema';
 
-// Answers refer to option and question positions. Only their displayed wording may change.
+// After start, wording, answers and marks may change (submissions are regraded).
+// Question count, option count, times and extra fields stay locked.
 export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 'ends_at'>, next: ExamUpdateInput): string | null {
   if (exam.starts_at !== next.starts_at || exam.ends_at !== next.ends_at) return 'Cannot change exam times after the exam has started';
 
@@ -18,13 +26,18 @@ export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 
     const updated = next.questions[i];
     if (old.options.length !== updated.options.length) return 'Cannot change the number of options after the exam has started';
 
-    // Blank the editable wording fields; every other field (including extras) stays locked.
-    const oldLocked = { ...old, question: '', options: [] };
-    const newLocked = { ...updated, question: '', options: [] };
-    if (!isDeepStrictEqual(oldLocked, newLocked)) return 'Cannot change answers, marks or other question fields after the exam has started';
+    // Blank the editable fields; every other field (including extras) stays locked.
+    const oldLocked = { ...old, question: '', options: [], answer: 0, marks: 0 };
+    const newLocked = { ...updated, question: '', options: [], answer: 0, marks: 0 };
+    if (!isDeepStrictEqual(oldLocked, newLocked)) return 'Cannot change other question fields after the exam has started';
   }
 
   return null;
+}
+
+export function gradingChanged(previous: Question[], next: Question[]): boolean {
+  return previous.length !== next.length
+    || previous.some((old, i) => old.answer !== next[i].answer || old.marks !== next[i].marks);
 }
 
 const router = Router();
@@ -56,21 +69,42 @@ router.put('/exams/:id', requireAdmin, async (req, res) => {
     return createReply(res, 400, { error: 'ends_at must be after starts_at' });
   }
 
-  // Match the snapshot so concurrent edits cannot overwrite a newer schedule or answer key.
-  const query = exams.createQueryBuilder().update().set({
-    title: body.title, questions: JSON.stringify(body.questions), starts_at, ends_at, story,
-  }).where('id = :id', { id: exam.id })
-    .andWhere('starts_at IS :oldStart AND ends_at IS :oldEnd', { oldStart: exam.starts_at, oldEnd: exam.ends_at })
-    .andWhere('questions = :oldQuestions AND title = :oldTitle AND story IS :oldStory', { oldQuestions: exam.questions, oldTitle: exam.title, oldStory: exam.story });
+  const previousQuestions = JSON.parse(exam.questions) as Question[];
+  const needsRegrade = gradingChanged(previousQuestions, body.questions);
 
-  // A structural edit must still be before the opening boundary when SQLite writes it.
-  if (lockedError) query.andWhere("starts_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')");
+  const regraded = await db.transaction(async (manager) => {
+    const txExams = manager.getRepository(ExamEntity);
 
-  const result = await query.execute();
+    // Match the snapshot so concurrent edits cannot overwrite a newer schedule or answer key.
+    const query = txExams.createQueryBuilder().update().set({
+      title: body.title, questions: JSON.stringify(body.questions), starts_at, ends_at, story,
+    }).where('id = :id', { id: exam.id })
+      .andWhere('starts_at IS :oldStart AND ends_at IS :oldEnd', { oldStart: exam.starts_at, oldEnd: exam.ends_at })
+      .andWhere('questions = :oldQuestions AND title = :oldTitle AND story IS :oldStory', { oldQuestions: exam.questions, oldTitle: exam.title, oldStory: exam.story });
 
-  if (!result.affected) return createReply(res, 409, { error: 'Exam changed while editing; reload and try again' });
+    // A structural edit must still be before the opening boundary when SQLite writes it.
+    if (lockedError) query.andWhere("starts_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')");
 
-  const data: CreateExamResult = { id: exam.id, title: body.title, share_token: exam.share_token };
+    const result = await query.execute();
+    if (!result.affected) return null;
+
+    if (!needsRegrade) return 0;
+
+    const txSubmissions = manager.getRepository(ExamSubmissionEntity);
+    const submissions = await txSubmissions.findBy({ exam_id: exam.id });
+
+    for (const submission of submissions) {
+      const answers = JSON.parse(submission.answers) as unknown;
+      const { score } = gradeSubmission(body.questions, answers);
+      await txSubmissions.update({ id: submission.id }, { score });
+    }
+
+    return submissions.length;
+  });
+
+  if (regraded === null) return createReply(res, 409, { error: 'Exam changed while editing; reload and try again' });
+
+  const data: UpdateExamResult = { id: exam.id, title: body.title, share_token: exam.share_token, regraded };
   return createReply(res, 200, { data });
 });
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type FormEvent } from 'react';
+import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Exam, ExamListItem, Question } from 'portal-shared';
 import { api } from '../api';
@@ -27,9 +27,12 @@ export default function ExamsPage() {
   const [endsAt, setEndsAt] = useState('');
   const [story, setStory] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
+  const regradeRef = useRef<HTMLDialogElement>(null);
   const locked = editing !== null && (editing.starts_at === null || Date.parse(editing.starts_at) <= now);
+  const submissionCount = editing ? (exams.find((x) => x.id === editing.id)?.submission_count ?? 0) : 0;
 
   function load() {
     api.getExams().then(setExams).catch((err: Error) => setError(err.message));
@@ -54,9 +57,11 @@ export default function ExamsPage() {
 
   async function edit(id: number) {
     setError('');
+    setNotice('');
     setBusy(true);
     try {
-      const exam = await api.getExam(id);
+      const [exam, list] = await Promise.all([api.getExam(id), api.getExams()]);
+      setExams(list);
       setEditing(exam);
       setNow(Date.now());
       setTitle(exam.title);
@@ -71,19 +76,20 @@ export default function ExamsPage() {
     }
   }
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-
+  async function submitSave() {
     setError('');
+    setNotice('');
     setBusy(true);
     try {
       if (editing) {
-        await api.updateExam(editing.id, {
+        const result = await api.updateExam(editing.id, {
           title, questions, story: story || null,
           starts_at: editedTime(startsAt, editing.starts_at),
           ends_at: editedTime(endsAt, editing.ends_at),
         });
+        if (result.regraded > 0) {
+          setNotice(`Regraded ${result.regraded} ${result.regraded === 1 ? 'submission' : 'submissions'}.`);
+        }
       } else {
         await api.createExam(title, questions, toIso(startsAt), toIso(endsAt), story || null);
       }
@@ -96,12 +102,35 @@ export default function ExamsPage() {
     }
   }
 
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+
+    if (editing && submissionCount > 0 && editing.questions.length === questions.length) {
+      const validMarks = questions.every((q) => Number.isFinite(q.marks) && q.marks > 0);
+      const gradingChanged = validMarks && editing.questions.some(
+        (old, i) => old.answer !== questions[i].answer || old.marks !== questions[i].marks,
+      );
+      if (gradingChanged) {
+        regradeRef.current?.showModal();
+        return;
+      }
+    }
+
+    await submitSave();
+  }
+
+  async function confirmRegrade() {
+    regradeRef.current?.close();
+    await submitSave();
+  }
+
   return (
     <div className="page">
       <h1>Exams</h1>
       <form onSubmit={save} noValidate>
         <h2>{editing ? 'Edit exam' : 'Create exam'}</h2>
-        {locked && <p role="status">This exam has started. Only title, story, question text and option text can be changed. Answers, marks, counts and times are locked.</p>}
+        {locked && <p role="status">This exam has started. Question count, option count and times are locked. Changing answers or marks will regrade existing submissions.</p>}
         <fieldset className="exam-form-fields" disabled={busy}>
           <input aria-label="Exam title" placeholder="Exam title" value={title} onChange={(e) => setTitle(e.target.value)} />
           <label className="field">
@@ -127,6 +156,16 @@ export default function ExamsPage() {
         </fieldset>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+
+      <dialog ref={regradeRef} className="modal" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <h2>Confirm regrading</h2>
+        <p>Saving changes to answers or marks will regrade {submissionCount} {submissionCount === 1 ? 'submission' : 'submissions'}.</p>
+        <div className="modal-actions">
+          <button type="button" className="btn-ghost" onClick={() => regradeRef.current?.close()}>Cancel</button>
+          <button type="button" onClick={confirmRegrade}>Save and regrade</button>
+        </div>
+      </dialog>
 
       <div className="card">
         <h2>Existing exams</h2>

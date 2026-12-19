@@ -38,7 +38,7 @@ export default function ExamQuestionEditor({ questions, onChange, locked }: Prop
                 <textarea aria-label={`Question ${index + 1} option ${i + 1}`} rows={2} value={option} onChange={(e) => change(index, { options: q.options.map((text, n) => n === i ? e.target.value : text) })} />
               </label>
               <label className="exam-correct-option">
-                <input type="radio" name={`answer-${index}`} checked={q.answer === i} disabled={locked}
+                <input type="radio" name={`answer-${index}`} checked={q.answer === i}
                   onChange={() => change(index, { answer: i })} />
                 Correct option {i + 1}
               </label>
@@ -48,7 +48,7 @@ export default function ExamQuestionEditor({ questions, onChange, locked }: Prop
           ))}
           <label>
             Question {index + 1} marks
-            <input type="number" step="any" min="0" value={Number.isFinite(q.marks) ? q.marks : ''} disabled={locked}
+            <input type="number" step="any" min="0" value={Number.isFinite(q.marks) ? q.marks : ''}
               onChange={(e) => change(index, { marks: e.target.valueAsNumber })} />
           </label>
           <div className="exam-editor-actions">
