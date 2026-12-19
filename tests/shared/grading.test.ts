@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { attendanceMarks, gradeSubmission, type Question } from 'portal-shared';
 
 const questions: Question[] = [
-  { question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
-  { question: 'Q2', options: ['A', 'B', 'C'], answer: 2, marks: 3 },
+  { type: 'single', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 },
+  { type: 'single', question: 'Q2', options: ['A', 'B', 'C'], answer: 2, marks: 3 },
 ];
 
 describe('gradeSubmission', () => {
@@ -44,7 +44,7 @@ describe('gradeSubmission', () => {
   });
 
   it('handles fractional marks and no questions', () => {
-    expect(gradeSubmission([{ question: 'Q', options: ['A', 'B'], answer: 1, marks: 1.5 }], [1])).toEqual({
+    expect(gradeSubmission([{ type: 'single', question: 'Q', options: ['A', 'B'], answer: 1, marks: 1.5 }], [1])).toEqual({
       score: 1.5,
       maxScore: 1.5,
     });

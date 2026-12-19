@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createReply, type Exam, type Question } from 'portal-shared';
+import { createReply, parseQuestions, type Exam } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { ExamEntity } from '../../schemas';
 import { toId } from '../../util/id';
@@ -12,7 +12,7 @@ router.get('/exams/:id/detail', requireAdmin, async (req, res) => {
 
   if (!exam) return createReply(res, 404, { error: 'Exam not found' });
 
-  const data: Exam = { ...exam, questions: JSON.parse(exam.questions) as Question[] };
+  const data: Exam = { ...exam, questions: parseQuestions(exam.questions) };
   return createReply(res, 200, { data });
 });
 
