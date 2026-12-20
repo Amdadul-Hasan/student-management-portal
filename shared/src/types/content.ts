@@ -1,3 +1,4 @@
+// Row of the labs table.
 export interface Lab {
   id: number;
   semester_id: number;
@@ -8,6 +9,7 @@ export interface Lab {
   week: number | null;
 }
 
+// Row of the materials table.
 export interface Material {
   id: number;
   lab_id: number | null;
