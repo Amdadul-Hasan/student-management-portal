@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { binary, expectFailure, expectSuccess, insertStudent, readXlsx, useTestApp, insertRow } from '../helpers';
-import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../../backend/src/schemas';
+import { binary, expectFailure, expectSuccess, insertStudent, readXlsx, useTestApp, insertRow, activeSemesterId } from '../helpers';
+import { ExamEntity, ExamSubmissionEntity, SemesterEntity, StudentEntity } from '../../../backend/src/schemas';
 
 const t = useTestApp();
 
@@ -111,8 +111,9 @@ describe('POST /api/exams', () => {
 describe('GET /api/exams', () => {
   it('lists exams with submission counts, newest first', async () => {
     await insertStudent(t.db, nextRoll());
-    await insertRow(t.db, ExamEntity, { title: 'Old', questions: '[]', share_token: 't-old', created_at: '2020-01-01 00:00:00' });
-    await insertRow(t.db, ExamEntity, { title: 'New', questions: '[]', share_token: 't-new', created_at: '2024-01-01 00:00:00' });
+    const semesterId = await activeSemesterId(t.db);
+    await insertRow(t.db, ExamEntity, { title: 'Old', questions: '[]', share_token: 't-old', created_at: '2020-01-01 00:00:00', semester_id: semesterId });
+    await insertRow(t.db, ExamEntity, { title: 'New', questions: '[]', share_token: 't-new', created_at: '2024-01-01 00:00:00', semester_id: semesterId });
     const old = await t.db.getRepository(ExamEntity).findOneByOrFail({ share_token: 't-old' });
     const student = await t.db.getRepository(StudentEntity).findOneByOrFail({});
     await insertRow(t.db, ExamSubmissionEntity, { exam_id: old.id, student_id: student.id, answers: '[]', score: 0 });
@@ -126,6 +127,46 @@ describe('GET /api/exams', () => {
 
   it('returns an empty list with no exams', async () => {
     expect(expectSuccess(await t.admin.get('/api/exams'))).toEqual([]);
+  });
+});
+
+describe('GET /api/exams semester filter', () => {
+  const semesterId = async () => (await activeSemesterId(t.db));
+
+  it('tags a new exam with the active semester', async () => {
+    const exam = await createExam();
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
+    expect(stored.semester_id).toBe(await semesterId());
+  });
+
+  it('returns only the requested semester', async () => {
+    const active = await semesterId();
+    const otherSemester = await insertRow(t.db, SemesterEntity, { term: 'Spring', year: 2025, is_active: false, is_archived: false });
+    await insertRow(t.db, ExamEntity, { title: 'Active', questions: '[]', share_token: 't-active', semester_id: active });
+    await insertRow(t.db, ExamEntity, { title: 'Other', questions: '[]', share_token: 't-other', semester_id: otherSemester });
+
+    const activeList = expectSuccess(await t.admin.get(`/api/exams?semester_id=${active}`));
+    expect(activeList.map((e: { title: string }) => e.title)).toEqual(['Active']);
+
+    const otherList = expectSuccess(await t.admin.get(`/api/exams?semester_id=${otherSemester}`));
+    expect(otherList.map((e: { title: string }) => e.title)).toEqual(['Other']);
+  });
+
+  it('defaults to the active semester', async () => {
+    const active = await semesterId();
+    const otherSemester = await insertRow(t.db, SemesterEntity, { term: 'Fall', year: 2024, is_active: false, is_archived: false });
+    await insertRow(t.db, ExamEntity, { title: 'Active', questions: '[]', share_token: 't-active', semester_id: active });
+    await insertRow(t.db, ExamEntity, { title: 'Other', questions: '[]', share_token: 't-other', semester_id: otherSemester });
+
+    const data = expectSuccess(await t.admin.get('/api/exams'));
+    expect(data.map((e: { title: string }) => e.title)).toEqual(['Active']);
+  });
+
+  it('rejects a bad semester_id with 400', async () => {
+    await createExam();
+    expectFailure(await t.admin.get('/api/exams?semester_id=abc'), 400);
+    expectFailure(await t.admin.get('/api/exams?semester_id=0'), 400);
+    expectFailure(await t.admin.get('/api/exams?semester_id=-1'), 400);
   });
 });
 

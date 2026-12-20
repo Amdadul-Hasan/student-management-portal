@@ -4,6 +4,7 @@ import type { DataSource } from 'typeorm';
 import { createDb } from '../../backend/src/db';
 import { ExamEntity, SemesterEntity, SessionEntity, StudentEntity } from '../../backend/src/schemas';
 import { AddSemesters1797616335384 } from '../../backend/src/migrations/1797616335384-AddSemesters';
+import { AddExamSemester1797776143074 } from '../../backend/src/migrations/1797776143074-AddExamSemester';
 import { getActiveSemester, setActiveSemester } from '../../backend/src/util/semester';
 import { insertRow } from './helpers';
 
@@ -79,14 +80,19 @@ describe('semesters', () => {
   it('keeps existing students, sessions and exams when the migration runs', async () => {
     const runner = db.createQueryRunner();
     try {
-      const migration = new AddSemesters1797616335384();
-      await migration.down(runner);
+      const addExamSemester = new AddExamSemester1797776143074();
+      const addSemesters = new AddSemesters1797616335384();
+      const active = await getActiveSemester(db);
 
       await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
       await insertRow(db, SessionEntity, { section: 'A1', max_marks: 10 });
-      await insertRow(db, ExamEntity, { title: 't', questions: '[]', share_token: 'tok' });
+      await insertRow(db, ExamEntity, { title: 't', questions: '[]', share_token: 'tok', semester_id: active.id });
 
-      await migration.up(runner);
+      // exams references semesters, so remove that dependency before semesters can be dropped.
+      await addExamSemester.down(runner);
+      await addSemesters.down(runner);
+      await addSemesters.up(runner);
+      await addExamSemester.up(runner);
 
       expect(await db.getRepository(StudentEntity).count()).toBe(1);
       expect(await db.getRepository(SessionEntity).count()).toBe(1);
