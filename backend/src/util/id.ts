@@ -1,7 +1,8 @@
-// Route ids arrive as strings. Anything that is not a plain integer maps to 0, which matches
-// no row (ids start at 1), so the route answers its usual 404 instead of a NaN reaching the query.
+// Invalid or oversized ids map to 0. Row ids start at 1, so the route returns its usual 404.
 export function toId(value: string | string[]): number {
-  const id = String(value);
+  const text = String(value);
+  if (!/^\d+$/.test(text)) return 0;
 
-  return /^\d+$/.test(id) ? Number(id) : 0;
+  const id = Number(text);
+  return Number.isSafeInteger(id) ? id : 0;
 }
