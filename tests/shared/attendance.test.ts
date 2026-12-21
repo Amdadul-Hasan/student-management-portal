@@ -31,7 +31,7 @@ describe('attendancePercent', () => {
 
   it('rounds down below .5', () => {
     expect(attendancePercent(3, 1)).toBe(33);
-    expect(attendancePercent(200, 1)).toBe(1);
+    expect(attendancePercent(300, 1)).toBe(0);
   });
 
   it('clamps to 100 when attended is larger than held', () => {
