@@ -9,6 +9,8 @@ const router = Router();
 router.patch('/semesters/:id/archive', requireAdmin, async (req, res) => {
   const { db } = req.app.locals;
   const id = toId(req.params.id);
+  if (!Number.isSafeInteger(id)) return createReply(res, 404, { error: 'Semester not found' });
+
   const semesters = db.getRepository(SemesterEntity);
   const { affected } = await semesters.update({ id, is_active: false }, { is_archived: true });
 

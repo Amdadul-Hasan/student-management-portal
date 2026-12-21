@@ -329,17 +329,6 @@ td { padding: 16px 12px; border-top: 1px solid var(--hair); text-align: left; }
 td.actions { text-align: right; white-space: nowrap; }
 td.actions button + button { margin-left: 8px; }
 .semesters button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-/* Keep both semester actions visible below the row on small screens. */
-@media (max-width: 560px) {
-  .semesters .field, .semesters button[type='submit'] { width: 100%; }
-  .semesters tr { display: grid; grid-template-columns: 1fr 1fr 1.4fr; align-items: center; }
-  .semesters tbody tr { border-top: 1px solid var(--hair); }
-  .semesters th, .semesters td { padding: 12px 4px; border: 0; }
-  .semesters th:last-child { display: none; }
-  .semesters td.actions { grid-column: 1 / -1; display: flex; padding-top: 0; }
-  .semesters td.actions button { flex: 1; }
-}
 tbody tr:hover { background: var(--page); }
 
 /* Row lists */

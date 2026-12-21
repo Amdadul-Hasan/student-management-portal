@@ -28,8 +28,8 @@ router.post('/semesters', requireAdmin, async (req, res) => {
     const semester: Semester = await semesters.findOneByOrFail({ id: result.identifiers[0].id });
 
     return createReply(res, 201, { data: semester });
-  } catch (err: any) {
-    if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+  } catch (err: unknown) {
+    if (err instanceof Error && 'code' in err && err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
       return createReply(res, 409, { error: `${term} ${year} already exists` });
     }
 
