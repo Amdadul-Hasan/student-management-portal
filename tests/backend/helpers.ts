@@ -9,8 +9,12 @@ import { createDb } from '../../backend/src/db';
 import { createApp } from '../../backend/src/app';
 import {
   AttendanceEntity,
+  CheckpointCommentEntity,
+  CheckpointEntity,
+  CheckpointMarkEntity,
   ExamEntity,
   ExamSubmissionEntity,
+  RubricItemEntity,
   SessionEntity,
   StudentEntity,
 } from '../../backend/src/schemas';
@@ -37,7 +41,7 @@ export function useTestApp(): TestApp {
   });
 
   beforeEach(async () => {
-    for (const entity of [ExamSubmissionEntity, AttendanceEntity, ExamEntity, SessionEntity, StudentEntity]) {
+    for (const entity of [CheckpointMarkEntity, CheckpointCommentEntity, RubricItemEntity, CheckpointEntity, ExamSubmissionEntity, AttendanceEntity, ExamEntity, SessionEntity, StudentEntity]) {
       await ctx.db.getRepository(entity).clear();
     }
   });

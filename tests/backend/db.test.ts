@@ -13,7 +13,7 @@ afterEach(async () => {
 it('creates all expected tables', async () => {
   const rows: { name: string }[] = await db.query("SELECT name FROM sqlite_master WHERE type = 'table'");
   const tables = rows.map((r) => r.name);
-  for (const t of ['students', 'sessions', 'attendance', 'exams', 'exam_submissions' , 'semesters']) {
+  for (const t of ['students', 'sessions', 'attendance', 'exams', 'exam_submissions', 'semesters', 'checkpoints', 'rubric_items', 'checkpoint_marks', 'checkpoint_comments']) {
     expect(tables, `missing table ${t}`).toContain(t);
   }
 });
