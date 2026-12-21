@@ -13,6 +13,7 @@ import {
   ExamSubmissionEntity,
   SessionEntity,
   StudentEntity,
+  UserEntity,
 } from '../../backend/src/schemas';
 
 export const ADMIN = { username: 'prof', password: 'secret123' };
@@ -37,7 +38,14 @@ export function useTestApp(): TestApp {
   });
 
   beforeEach(async () => {
-    for (const entity of [ExamSubmissionEntity, AttendanceEntity, ExamEntity, SessionEntity, StudentEntity]) {
+    for (const entity of [
+      ExamSubmissionEntity,
+      AttendanceEntity,
+      ExamEntity,
+      SessionEntity,
+      UserEntity,
+      StudentEntity,
+    ]) {
       await ctx.db.getRepository(entity).clear();
     }
   });
