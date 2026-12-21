@@ -2,3 +2,4 @@ export * from './createReply';
 export * from './grading';
 export * from './questions';
 export * from './sections';
+export * from './checkpoint';
