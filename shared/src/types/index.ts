@@ -6,3 +6,4 @@ export * from './attendance';
 export * from './exam';
 export * from './dashboard';
 export * from './semester';
+export * from './assignment';

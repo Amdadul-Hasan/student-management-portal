@@ -4,8 +4,10 @@ import { ExamSubmissionEntity } from './exam_submissions';
 import { SessionEntity } from './sessions';
 import { StudentEntity } from './students';
 import { SemesterEntity } from './semesters';
+import { AssignmentEntity } from './assignments';
 
 export {
+  AssignmentEntity,
   AttendanceEntity,
   ExamEntity,
   ExamSubmissionEntity,
@@ -21,4 +23,5 @@ export const entities = [
   ExamEntity,
   ExamSubmissionEntity,
   SemesterEntity,
+  AssignmentEntity,
 ];
