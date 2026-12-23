@@ -8,6 +8,7 @@ import type { Section } from 'portal-shared';
 import { createDb } from '../../backend/src/db';
 import { createApp } from '../../backend/src/app';
 import {
+  AssignmentEntity,
   AttendanceEntity,
   ExamEntity,
   ExamSubmissionEntity,
@@ -37,7 +38,7 @@ export function useTestApp(): TestApp {
   });
 
   beforeEach(async () => {
-    for (const entity of [ExamSubmissionEntity, AttendanceEntity, ExamEntity, SessionEntity, StudentEntity]) {
+    for (const entity of [AssignmentEntity, ExamSubmissionEntity, AttendanceEntity, ExamEntity, SessionEntity, StudentEntity]) {
       await ctx.db.getRepository(entity).clear();
     }
   });
