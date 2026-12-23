@@ -14,7 +14,7 @@ export class ExamSubmissionEntity {
   @Column({ type: 'integer' })
   student_id!: number;
 
-  // JSON text of number[]
+  // JSON text of (number | number[] | null)[]
   @Column({ type: 'text' })
   answers!: string;
 

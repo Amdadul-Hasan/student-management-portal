@@ -29,8 +29,13 @@ export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 
     if (old.options.length !== updated.options.length) return 'Cannot change the number of options after the exam has started';
 
     // Blank the editable fields; every other field (including extras) stays locked.
-    const oldLocked = { ...old, question: '', options: [], answer: 0, marks: 0 };
-    const newLocked = { ...updated, question: '', options: [], answer: 0, marks: 0 };
+    const oldLocked = old.type === 'single'
+      ? { ...old, question: '', options: [], answer: 0, marks: 0 }
+      : { ...old, question: '', options: [], answers: [], marks: 0 };
+    const newLocked = updated.type === 'single'
+      ? { ...updated, question: '', options: [], answer: 0, marks: 0 }
+      : { ...updated, question: '', options: [], answers: [], marks: 0 };
+
     if (!isDeepStrictEqual(oldLocked, newLocked)) return 'Cannot change other question fields after the exam has started';
   }
 
@@ -39,7 +44,23 @@ export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 
 
 export function gradingChanged(previous: Question[], next: Question[]): boolean {
   return previous.length !== next.length
-    || previous.some((old, i) => old.answer !== next[i].answer || old.marks !== next[i].marks);
+    || previous.some((old, i) => {
+      const updated = next[i];
+
+      if (old.type !== updated.type || old.marks !== updated.marks) return true;
+
+      if (old.type === 'single' && updated.type === 'single') {
+        return old.answer !== updated.answer;
+      }
+
+      if (old.type === 'multiple' && updated.type === 'multiple') {
+        const oldAnswers = [...old.answers].sort((a, b) => a - b);
+        const newAnswers = [...updated.answers].sort((a, b) => a - b);
+        return !isDeepStrictEqual(oldAnswers, newAnswers);
+      }
+
+      return true;
+    });
 }
 
 const router = Router();

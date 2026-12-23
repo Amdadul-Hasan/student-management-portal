@@ -14,8 +14,14 @@ const bodySchema = Joi.object({
     'string.empty': 'roll_number is required',
     'any.invalid': 'roll_number is required',
   }),
-  // answers[i] is the chosen option index, or null for an unanswered question
-  answers: Joi.array().items(Joi.number().integer().allow(null)).allow(null),
+  // answers[i] is an index, an index list, or null for an unanswered question
+  answers: Joi.array().items(
+    Joi.alternatives().try(
+      Joi.number().integer(),
+      Joi.array().items(Joi.number().integer()),
+      Joi.valid(null),
+    ),
+  ).allow(null),
 }).unknown(true);
 
 // 200/min per-IP is generous enough to absorb a whole class (20-25

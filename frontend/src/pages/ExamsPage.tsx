@@ -108,9 +108,24 @@ export default function ExamsPage() {
 
     if (editing && submissionCount > 0 && editing.questions.length === questions.length) {
       const validMarks = questions.every((q) => Number.isFinite(q.marks) && q.marks > 0);
-      const gradingChanged = validMarks && editing.questions.some(
-        (old, i) => old.answer !== questions[i].answer || old.marks !== questions[i].marks,
-      );
+      const gradingChanged = validMarks && editing.questions.some((old, i) => {
+        const updated = questions[i];
+
+        if (old.type !== updated.type || old.marks !== updated.marks) return true;
+
+        if (old.type === 'single' && updated.type === 'single') {
+          return old.answer !== updated.answer;
+        }
+
+        if (old.type === 'multiple' && updated.type === 'multiple') {
+          const oldAnswers = [...old.answers].sort((a, b) => a - b);
+          const newAnswers = [...updated.answers].sort((a, b) => a - b);
+          return oldAnswers.length !== newAnswers.length
+            || oldAnswers.some((answer, answerIndex) => answer !== newAnswers[answerIndex]);
+        }
+
+        return true;
+      });
       if (gradingChanged) {
         regradeRef.current?.showModal();
         return;
