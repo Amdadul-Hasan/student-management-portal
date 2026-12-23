@@ -11,8 +11,18 @@ interface Props {
 }
 
 export default function ExamQuestionEditor({ questions, onChange, locked }: Props) {
-  function change(index: number, patch: object) {
-    onChange(questions.map((q, i) => i === index ? { ...q, ...patch } as Question : q));
+  function change(index: number, patch: {
+    question?: string;
+    options?: string[];
+    answer?: number;
+    answers?: number[];
+    marks?: number;
+  }) {
+    onChange(questions.map((q, i) => i === index
+      ? q.type === 'single'
+        ? { ...q, ...patch, type: 'single' }
+        : { ...q, ...patch, type: 'multiple' }
+      : q));
   }
 
   function changeType(index: number, type: 'single' | 'multiple') {

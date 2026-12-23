@@ -23,8 +23,8 @@ export const bodySchema = Joi.object({
       options: Joi.array().min(2).required().items(Joi.string().allow('')).messages({
         'any.required': '"options" must be an array of at least 2 strings',
         'array.base': '"options" must be an array of at least 2 strings',
-        'array.min': '"options" must be anarray of at least 2 strings',
-        'string.base': '"options" must be anarray of at least 2 strings',
+        'array.min': '"options" must be an array of at least 2 strings',
+        'string.base': '"options" must be an array of at least 2 strings',
       }),
       answer: Joi.when('type', {
         is: 'single',

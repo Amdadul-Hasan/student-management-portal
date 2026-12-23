@@ -557,6 +557,42 @@ describe('EXAM-02: fix answers and marks after start with regrading', () => {
     return { exam, body };
   };
 
+  it('edits a multiple-answer key and regrades exact and partial submissions', async () => {
+    const questions = [
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ];
+    const body = { title: 'Multiple regrade exam', questions, ...openWindow(), story: null };
+    const exam = expectSuccess(await t.admin.post('/api/exams').send(body), 201) as {
+      id: number;
+      title: string;
+      share_token: string;
+    };
+    const [r1, r2] = [nextRoll(), nextRoll()];
+    await insertStudent(t.db, r1);
+    await insertStudent(t.db, r2);
+
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r1, answers: [[0, 2]] }))).toEqual({ score: 4, max_score: 4 });
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r2, answers: [[0]] }))).toEqual({ score: 0, max_score: 4 });
+
+    const changed = [{
+      type: 'multiple',
+      question: 'Choose two',
+      options: ['A', 'B', 'C'],
+      answers: [1, 2],
+      marks: 4,
+    }];
+    const res = expectSuccess(await update(exam.id, { ...body, questions: changed }));
+    expect(res.regraded).toBe(2);
+
+    const rows = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/submissions`)) as { roll_number: string; score: number }[];
+    expect(rows.find((row) => row.roll_number === r1)?.score).toBe(0);
+    expect(rows.find((row) => row.roll_number === r2)?.score).toBe(0);
+
+    const r3 = nextRoll();
+    await insertStudent(t.db, r3);
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r3, answers: [[2, 1]] }))).toEqual({ score: 4, max_score: 4 });
+  });
+
   it('regrades all existing submissions from stored answers when a correct answer changes', async () => {
     const { exam, body } = await createOpen();
     const [r1, r2] = [nextRoll(), nextRoll()];

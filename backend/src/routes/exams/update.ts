@@ -3,11 +3,11 @@ import { Router } from 'express';
 import {
   createReply,
   gradeSubmission,
+  gradingChanged,
   normalizeQuestions,
   parseQuestions,
   type ExamRow,
   type ExamUpdateInput,
-  type Question,
   type UpdateExamResult,
 } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
@@ -42,26 +42,6 @@ export function lockedEditError(exam: Pick<ExamRow, 'questions' | 'starts_at' | 
   return null;
 }
 
-export function gradingChanged(previous: Question[], next: Question[]): boolean {
-  return previous.length !== next.length
-    || previous.some((old, i) => {
-      const updated = next[i];
-
-      if (old.type !== updated.type || old.marks !== updated.marks) return true;
-
-      if (old.type === 'single' && updated.type === 'single') {
-        return old.answer !== updated.answer;
-      }
-
-      if (old.type === 'multiple' && updated.type === 'multiple') {
-        const oldAnswers = [...old.answers].sort((a, b) => a - b);
-        const newAnswers = [...updated.answers].sort((a, b) => a - b);
-        return !isDeepStrictEqual(oldAnswers, newAnswers);
-      }
-
-      return true;
-    });
-}
 
 const router = Router();
 

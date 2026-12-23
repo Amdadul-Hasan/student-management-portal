@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { Exam, ExamListItem, Question } from 'portal-shared';
+import { gradingChanged, type Exam, type ExamListItem, type Question } from 'portal-shared';
 import { api } from '../api';
 import ExamQuestionEditor, { emptyQuestion } from '../components/ExamQuestionEditor';
 
@@ -108,25 +108,7 @@ export default function ExamsPage() {
 
     if (editing && submissionCount > 0 && editing.questions.length === questions.length) {
       const validMarks = questions.every((q) => Number.isFinite(q.marks) && q.marks > 0);
-      const gradingChanged = validMarks && editing.questions.some((old, i) => {
-        const updated = questions[i];
-
-        if (old.type !== updated.type || old.marks !== updated.marks) return true;
-
-        if (old.type === 'single' && updated.type === 'single') {
-          return old.answer !== updated.answer;
-        }
-
-        if (old.type === 'multiple' && updated.type === 'multiple') {
-          const oldAnswers = [...old.answers].sort((a, b) => a - b);
-          const newAnswers = [...updated.answers].sort((a, b) => a - b);
-          return oldAnswers.length !== newAnswers.length
-            || oldAnswers.some((answer, answerIndex) => answer !== newAnswers[answerIndex]);
-        }
-
-        return true;
-      });
-      if (gradingChanged) {
+      if (validMarks && gradingChanged(editing.questions, questions)) {
         regradeRef.current?.showModal();
         return;
       }

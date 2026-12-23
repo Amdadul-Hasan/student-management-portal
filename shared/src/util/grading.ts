@@ -36,6 +36,30 @@ export function gradeSubmission(
   return { score, maxScore };
 }
 
+export function gradingChanged(previous: Question[], next: readonly Question[]): boolean {
+  if (previous.length !== next.length) return true;
+
+  return previous.some((old, i) => {
+    const updated = next[i];
+
+    if (old.type !== updated.type || old.marks !== updated.marks) return true;
+
+    if (old.type === 'single' && updated.type === 'single') {
+      return old.answer !== updated.answer;
+    }
+
+    if (old.type === 'multiple' && updated.type === 'multiple') {
+      const oldAnswers = [...old.answers].sort((a, b) => a - b);
+      const newAnswers = [...updated.answers].sort((a, b) => a - b);
+
+      return oldAnswers.length !== newAnswers.length
+        || oldAnswers.some((answer, answerIndex) => answer !== newAnswers[answerIndex]);
+    }
+
+    return true;
+  });
+}
+
 export const LATE_BUFFER_MINUTES = 30;
 export const LATE_STEP_MINUTES = 10;
 export const LATE_STEP_PENALTY = 0.1;
