@@ -79,6 +79,9 @@ describe('GET /api/assignments', () => {
   it('rejects an invalid semester_id', async () => {
     expectFailure(await t.admin.get('/api/assignments?semester_id=abc'), 400, 'semester_id must be a positive integer');
     expectFailure(await t.admin.get('/api/assignments?semester_id=0'), 400, 'semester_id must be a positive integer');
+    expectFailure(await t.admin.get('/api/assignments?semester_id=-1'), 400, 'semester_id must be a positive integer');
+    expectFailure(await t.admin.get('/api/assignments?semester_id=1.5'), 400, 'semester_id must be a positive integer');
+    expectFailure(await t.admin.get('/api/assignments?semester_id='), 400, 'semester_id must be a positive integer');
   });
 
   it('returns 404 when there is no active semester', async () => {
@@ -137,12 +140,16 @@ describe('POST /api/assignments', () => {
     expectFailure(await post({ ...baseBody(), title: undefined }), 400, 'title is required');
     expectFailure(await post(baseBody({ title: '   ' })), 400, 'title must be a non-empty string');
     expectFailure(await post(baseBody({ description: 5 })), 400, 'description must be a string');
+    expectFailure(await post(baseBody({ description: null })), 400, 'description must be a string');
+    expectFailure(await post({ ...baseBody(), due_at: undefined }), 400, 'due_at is required');
     expectFailure(await post(baseBody({ due_at: 'tomorrow' })), 400, 'due_at must be an ISO 8601 date-time');
+    expectFailure(await post({ ...baseBody(), max_marks: undefined }), 400, 'max_marks is required');
     expectFailure(await post(baseBody({ max_marks: 0 })), 400, 'max_marks must be a positive integer');
     expectFailure(await post(baseBody({ max_marks: 1.5 })), 400, 'max_marks must be a positive integer');
     expectFailure(await post(baseBody({ max_marks: '10' })), 400, 'max_marks must be a positive integer');
     expectFailure(await post(baseBody({ is_team: undefined })), 400, 'is_team is required');
     expectFailure(await post(baseBody({ is_team: 'false' })), 400, 'is_team must be true or false');
+    expectFailure(await post({ ...baseBody(), submission_type: undefined }), 400, 'submission_type is required');
     expectFailure(await post(baseBody({ submission_type: 'email' })), 400, 'submission_type must be either link or file');
     expectFailure(await post(baseBody({ semester_id: '2100' })), 400, 'semester_id must be a positive integer');
     expectFailure(await post(baseBody({ semester_id: 999 })), 400, 'Semester 999 not found');
@@ -150,9 +157,9 @@ describe('POST /api/assignments', () => {
     expect(await t.db.getRepository(AssignmentEntity).count()).toBe(0);
   });
 
-  it('rejects a missing active semester when semester_id is omitted', async () => {
+  it('returns 404 when there is no active semester and semester_id is omitted', async () => {
     await t.db.getRepository(SemesterEntity).update({ id: activeSemesterId }, { is_active: false });
-    expectFailure(await t.admin.post('/api/assignments').send(baseBody()), 400, 'No active semester');
+    expectFailure(await t.admin.post('/api/assignments').send(baseBody()), 404, 'No active semester');
     expect(await t.db.getRepository(AssignmentEntity).count()).toBe(0);
   });
 });
@@ -185,6 +192,21 @@ describe('PUT /api/assignments/:id', () => {
     });
   });
 
+  it('preserves description when omitted on update', async () => {
+    const id = await insertAssignment({ description: '# Keep me' });
+    const updated = expectSuccess(
+      await t.admin.put(`/api/assignments/${id}`).send({
+        title: 'Renamed',
+        due_at: '2100-04-01T00:00:00Z',
+        max_marks: 15,
+        is_team: false,
+        submission_type: 'link',
+      }),
+    );
+
+    expect(updated.description).toBe('# Keep me');
+  });
+
   it('returns 404 for an unknown or non-numeric id', async () => {
     expectFailure(await t.admin.put('/api/assignments/999').send(baseBody()), 404, 'Assignment not found');
     expectFailure(await t.admin.put('/api/assignments/abc').send(baseBody()), 404, 'Assignment not found');
@@ -192,6 +214,16 @@ describe('PUT /api/assignments/:id', () => {
 
   it('rejects invalid fields with 400', async () => {
     const id = await insertAssignment();
+    expectFailure(
+      await t.admin.put(`/api/assignments/${id}`).send(baseBody({ title: '   ' })),
+      400,
+      'title must be a non-empty string',
+    );
+    expectFailure(
+      await t.admin.put(`/api/assignments/${id}`).send(baseBody({ description: 5 })),
+      400,
+      'description must be a string',
+    );
     expectFailure(
       await t.admin.put(`/api/assignments/${id}`).send(baseBody({ due_at: 'not-a-date' })),
       400,
@@ -201,6 +233,16 @@ describe('PUT /api/assignments/:id', () => {
       await t.admin.put(`/api/assignments/${id}`).send(baseBody({ max_marks: 0 })),
       400,
       'max_marks must be a positive integer',
+    );
+    expectFailure(
+      await t.admin.put(`/api/assignments/${id}`).send(baseBody({ is_team: 'true' })),
+      400,
+      'is_team must be true or false',
+    );
+    expectFailure(
+      await t.admin.put(`/api/assignments/${id}`).send(baseBody({ submission_type: 'email' })),
+      400,
+      'submission_type must be either link or file',
     );
   });
 });

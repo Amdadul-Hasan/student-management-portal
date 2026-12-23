@@ -96,7 +96,7 @@ describe('migrations', () => {
     expect(session.closed_at).toBeNull();
   });
 
-    describe('assignments', () => {
+  describe('assignments', () => {
     const semesterId = () => insertRow(db, SemesterEntity, { term: 'Spring', year: 2100 });
     const values = (semester_id: number) => ({ semester_id, title: 'HW1', due_at: '2100-01-01T00:00:00Z', max_marks: 10 });
 

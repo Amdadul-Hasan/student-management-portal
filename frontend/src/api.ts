@@ -91,8 +91,8 @@ export const api = {
     request<Assignment>('/assignments', { method: 'POST', body: assignment }),
   updateAssignment: (id: number, assignment: AssignmentUpdateInput) =>
     request<Assignment>(`/assignments/${id}`, { method: 'PUT', body: assignment }),
-  deleteAssignment: (id: number, confirm = false) =>
-    request<DeleteAssignmentResult>(`/assignments/${id}${confirm ? '?confirm=true' : ''}`, { method: 'DELETE' }),
+  deleteAssignment: (id: number) =>
+    request<DeleteAssignmentResult>(`/assignments/${id}`, { method: 'DELETE' }),
 
   startSession: (section: Section, max_marks: number, expires_at?: string, name?: string) =>
     request<CreateSessionResult>('/sessions', { method: 'POST', body: { section, name, max_marks, expires_at } }),

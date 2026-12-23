@@ -21,8 +21,7 @@ router.get('/assignments', requireAdmin, async (req, res) => {
 
   if (error) return createReply(res, 400, { error: error.details[0].message });
 
-  const semesterId = value.semester_id as number | undefined
-    ?? (await getActiveSemester(db))?.id;
+  const semesterId = (value.semester_id as number | undefined) ?? (await getActiveSemester(db))?.id;
 
   if (semesterId === undefined) {
     return createReply(res, 404, { error: 'No active semester' });

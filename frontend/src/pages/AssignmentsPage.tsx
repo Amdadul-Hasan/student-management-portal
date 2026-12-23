@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import Markdown from 'react-markdown';
-import type { Assignment, AssignmentUpdateInput } from 'portal-shared';
+import type { Assignment, AssignmentUpdateInput, SubmissionType } from 'portal-shared';
 import { api } from '../api';
+import Select from '../components/Select';
 import { fmtDateTime } from './ExamsPage';
 
-type ApiError = Error & { status?: number };
+const SUBMISSION_TYPE_OPTIONS: { value: SubmissionType; label: string }[] = [
+  { value: 'link', label: 'Link' },
+  { value: 'file', label: 'File' },
+];
 
 const toIso = (local: string) => (local ? new Date(local).toISOString() : '');
 const toLocal = (iso: string) => {
@@ -19,13 +23,13 @@ export default function AssignmentsPage() {
   const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
   const [deleteError, setDeleteError] = useState('');
-  const [deleteMessage, setDeleteMessage] = useState('');
   const [editing, setEditing] = useState<Assignment | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [maxMarks, setMaxMarks] = useState('10');
   const [isTeam, setIsTeam] = useState(false);
+  const [submissionType, setSubmissionType] = useState<SubmissionType>('link');
   const [toDelete, setToDelete] = useState<Assignment | null>(null);
   const formRef = useRef<HTMLDialogElement>(null);
   const deleteRef = useRef<HTMLDialogElement>(null);
@@ -49,7 +53,14 @@ export default function AssignmentsPage() {
     setDueAt(assignment ? toLocal(assignment.due_at) : '');
     setMaxMarks(assignment ? String(assignment.max_marks) : '10');
     setIsTeam(assignment?.is_team ?? false);
+    setSubmissionType(assignment?.submission_type ?? 'link');
     formRef.current?.showModal();
+  }
+
+  function openDelete(assignment: Assignment) {
+    setDeleteError('');
+    setToDelete(assignment);
+    deleteRef.current?.showModal();
   }
 
   async function save(e: FormEvent) {
@@ -64,39 +75,16 @@ export default function AssignmentsPage() {
       due_at: editing && dueAt === toLocal(editing.due_at) ? editing.due_at : toIso(dueAt),
       max_marks: Number(maxMarks),
       is_team: isTeam,
-      submission_type: editing?.submission_type ?? 'link',
+      submission_type: submissionType,
     };
 
     try {
       if (editing) await api.updateAssignment(editing.id, input);
       else await api.createAssignment(input);
       formRef.current?.close();
-      setEditing(null);
       load();
     } catch (err) {
       setFormError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(assignment: Assignment) {
-    if (busy) return;
-
-    setError('');
-    setBusy(true);
-    try {
-      await api.deleteAssignment(assignment.id);
-      load();
-    } catch (err) {
-      if ((err as ApiError).status === 409) {
-        setToDelete(assignment);
-        setDeleteMessage((err as Error).message);
-        setDeleteError('');
-        deleteRef.current?.showModal();
-      } else {
-        setError((err as Error).message);
-      }
     } finally {
       setBusy(false);
     }
@@ -108,9 +96,8 @@ export default function AssignmentsPage() {
     setDeleteError('');
     setBusy(true);
     try {
-      await api.deleteAssignment(toDelete.id, true);
+      await api.deleteAssignment(toDelete.id);
       deleteRef.current?.close();
-      setToDelete(null);
       load();
     } catch (err) {
       setDeleteError((err as Error).message);
@@ -127,7 +114,13 @@ export default function AssignmentsPage() {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
 
-      <dialog ref={formRef} className="modal assignment-modal" aria-labelledby="assignment-form-title" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <dialog
+        ref={formRef}
+        className="modal assignment-modal"
+        aria-labelledby="assignment-form-title"
+        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        onClose={() => { setEditing(null); setFormError(''); }}
+      >
         <form onSubmit={save}>
           <h2 id="assignment-form-title">{editing ? 'Edit assignment' : 'Create assignment'}</h2>
           <div className="assignment-fields">
@@ -143,6 +136,10 @@ export default function AssignmentsPage() {
               <span className="field-label">Max marks</span>
               <input name="max_marks" disabled={busy} type="number" inputMode="numeric" min={1} step={1} value={maxMarks} onChange={(e) => setMaxMarks(e.target.value)} required />
             </label>
+            <div className="field">
+              <span className="field-label">Submission type</span>
+              <Select value={submissionType} onChange={setSubmissionType} options={SUBMISSION_TYPE_OPTIONS} label="Submission type" />
+            </div>
             <label className="assignment-check">
               <input name="is_team" disabled={busy} type="checkbox" checked={isTeam} onChange={(e) => setIsTeam(e.target.checked)} />
               Team assignment
@@ -160,7 +157,6 @@ export default function AssignmentsPage() {
               </div>
             </div>
           </div>
-          <p className="meta">Submission: {editing?.submission_type === 'file' ? 'File' : 'Link'}</p>
           {formError && <p className="error" role="alert">{formError}</p>}
           <div className="modal-actions">
             <button type="button" className="btn-ghost" disabled={busy} onClick={() => formRef.current?.close()}>Cancel</button>
@@ -169,20 +165,27 @@ export default function AssignmentsPage() {
         </form>
       </dialog>
 
-      <dialog ref={deleteRef} className="modal" aria-labelledby="delete-assignment-title" aria-describedby="delete-assignment-message" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <dialog
+        ref={deleteRef}
+        className="modal"
+        aria-labelledby="delete-assignment-title"
+        aria-describedby="delete-assignment-message"
+        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        onClose={() => { setToDelete(null); setDeleteError(''); }}
+      >
         <h2 id="delete-assignment-title">Delete assignment</h2>
-        <p id="delete-assignment-message">{deleteMessage}</p>
+        <p id="delete-assignment-message">Delete “{toDelete?.title}”? This cannot be undone.</p>
         {deleteError && <p className="error" role="alert">{deleteError}</p>}
         <div className="modal-actions">
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => deleteRef.current?.close()}>Cancel</button>
-          <button type="button" disabled={busy} onClick={confirmDelete}>Delete anyway</button>
+          <button type="button" disabled={busy} onClick={confirmDelete}>Delete</button>
         </div>
       </dialog>
 
       <div className="card">
         <h2>All assignments</h2>
         {loading && <p role="status">Loading…</p>}
-        {!loading && !assignments.length && <p className="empty">No assignments yet.</p>}
+        {!loading && !error && !assignments.length && <p className="empty">No assignments yet.</p>}
         {!loading && assignments.length > 0 && (
           <ul className="list">
             {assignments.map((assignment) => (
@@ -190,9 +193,10 @@ export default function AssignmentsPage() {
                 <strong className="assignment-name">{assignment.title}</strong>
                 <span className="meta">Due {fmtDateTime(assignment.due_at)}</span>
                 <span className="meta">{assignment.is_team ? 'Team' : 'Individual'}</span>
+                <span className="meta">{assignment.submission_type === 'file' ? 'File' : 'Link'}</span>
                 <span className="meta">{assignment.max_marks} marks</span>
                 <button type="button" className="btn-ghost spacer" disabled={busy} onClick={() => openForm(assignment)}>Edit</button>
-                <button type="button" className="btn-ghost" disabled={busy} onClick={() => remove(assignment)}>Delete</button>
+                <button type="button" className="btn-ghost" disabled={busy} onClick={() => openDelete(assignment)}>Delete</button>
               </li>
             ))}
           </ul>

@@ -11,13 +11,13 @@ const assignmentFields = {
     'string.base': 'description must be a string',
   }),
   due_at: Joi.string().isoDate().required().messages({
-    'any.required': 'due_at must be an ISO 8601 date-time',
+    'any.required': 'due_at is required',
     'string.base': 'due_at must be an ISO 8601 date-time',
     'string.empty': 'due_at must be an ISO 8601 date-time',
     'string.isoDate': 'due_at must be an ISO 8601 date-time',
   }),
   max_marks: Joi.number().integer().min(1).required().messages({
-    'any.required': 'max_marks must be a positive integer',
+    'any.required': 'max_marks is required',
     'number.base': 'max_marks must be a positive integer',
     'number.integer': 'max_marks must be a positive integer',
     'number.min': 'max_marks must be a positive integer',

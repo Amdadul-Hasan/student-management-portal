@@ -483,7 +483,7 @@ tbody tr:hover { background: var(--page); }
 .assignment-markdown .field-label { display: block; margin-bottom: 6px; color: var(--inv-mute); font-size: 14px; }
 .assignment-fields input { margin: 0; }
 .assignment-title { grid-column: 1 / -1; }
-.assignment-check { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-bottom: 12px; font-weight: 500; cursor: pointer; }
+.assignment-check { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-bottom: 12px; align-self: end; font-weight: 500; cursor: pointer; }
 .assignment-check input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
 .assignment-markdown { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 12px; }
 .assignment-markdown textarea { min-height: 220px; margin: 0; }
@@ -493,7 +493,9 @@ tbody tr:hover { background: var(--page); }
 .markdown-preview h1 { margin: 0 0 12px; font-size: 28px; line-height: 1.15; }
 .markdown-preview h2 { margin: 0 0 10px; font-size: 22px; }
 .markdown-preview h3 { margin: 0 0 8px; font-size: 18px; }
-.markdown-preview pre { overflow-x: auto; padding: 12px; background: var(--page); }
+.markdown-preview code { background: var(--modal-hover); color: var(--inv-ink); }
+.markdown-preview pre { overflow-x: auto; padding: 12px; background: var(--modal-hover); }
+.markdown-preview pre code { padding: 0; background: none; }
 .markdown-preview img { max-width: 100%; }
 @media (max-width: 700px) {
   .assignment-fields,

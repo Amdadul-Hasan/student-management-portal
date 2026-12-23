@@ -20,7 +20,7 @@ router.put('/assignments/:id', requireAdmin, async (req, res) => {
   const assignments = db.getRepository(AssignmentEntity);
   const { affected } = await assignments.update({ id }, {
     title: value.title.trim(),
-    description: value.description ?? '',
+    ...(value.description !== undefined && { description: value.description }),
     due_at: new Date(value.due_at).toISOString(),
     max_marks: value.max_marks,
     is_team: value.is_team,

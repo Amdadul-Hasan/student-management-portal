@@ -26,7 +26,7 @@ router.post('/assignments', requireAdmin, async (req, res) => {
   const resolvedSemesterId = semesterId ?? (await getActiveSemester(db))?.id;
 
   if (resolvedSemesterId === undefined) {
-    return createReply(res, 400, { error: 'No active semester' });
+    return createReply(res, 404, { error: 'No active semester' });
   }
 
   const assignments = db.getRepository(AssignmentEntity);
