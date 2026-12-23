@@ -8,6 +8,8 @@ import { authenticate } from './middleware/auth';
 import login from './routes/auth/login';
 import logout from './routes/auth/logout';
 import me from './routes/auth/me';
+import loginAsStudent from './routes/test/login-as-student';
+import myAttendance from './routes/me/attendance';
 import listStudents from './routes/students/list';
 import bulkCreateStudents from './routes/students/bulk-create';
 import createStudent from './routes/students/create';
@@ -112,6 +114,7 @@ export function createApp(db: DataSource): Express {
   app.use('/api', login);
   app.use('/api', logout);
   app.use('/api', me);
+  if (process.env.NODE_ENV === 'test') app.use('/api', loginAsStudent);
 
   app.use('/api', listStudents);
   app.use('/api', bulkCreateStudents);
@@ -127,6 +130,7 @@ export function createApp(db: DataSource): Express {
 
   app.use('/api', attendanceStatus);
   app.use('/api', markAttendance);
+  app.use('/api', myAttendance);
 
   // Keep admin exam routes before the public token route.
   app.use('/api', createExam);

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { api } from '../api';
 
-export default function Nav() {
+export default function Nav({ student = false }: { student?: boolean }) {
   const [theme, setTheme] = useState<string | undefined>(document.documentElement.dataset.theme);
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -14,10 +14,19 @@ export default function Nav() {
   return (
     <nav className="nav">
       <div className="nav-brand">CSE 3100</div>
-      <NavLink to="/dashboard">Dashboard</NavLink>
-      <NavLink to="/sessions">Sessions</NavLink>
-      <NavLink to="/students">Students</NavLink>
-      <NavLink to="/exams">Exams</NavLink>
+      {student ? (
+        <>
+          <NavLink to="/attendance">Attendance</NavLink>
+          <NavLink to="/my-attendance">My attendance</NavLink>
+        </>
+      ) : (
+        <>
+          <NavLink to="/dashboard">Dashboard</NavLink>
+          <NavLink to="/sessions">Sessions</NavLink>
+          <NavLink to="/students">Students</NavLink>
+          <NavLink to="/exams">Exams</NavLink>
+        </>
+      )}
       <button className="theme-toggle" onClick={toggleTheme}>{theme === 'light' ? 'Dark mode' : 'Light mode'}</button>
       <button onClick={() => api.logout().then(() => { window.location.href = '/login'; })}>Logout</button>
     </nav>

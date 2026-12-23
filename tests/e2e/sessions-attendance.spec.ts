@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeActiveSessions, markAttendance, publicPage, seedStudent, selectOption, startSession } from './helpers';
+import { closeActiveSessions, seedStudent, selectOption, startSession, studentPage } from './helpers';
 
 // Section B1 with rolls 2001/2002 is only used here; 2003 is in B2 (wrong section).
 test.beforeEach(async ({ request }) => {
@@ -13,11 +13,15 @@ test.afterEach(async ({ request }) => {
   await closeActiveSessions(request);
 });
 
-test('with no session the public page says nothing is running', async ({ browser, baseURL }) => {
-  const student = await publicPage(browser, baseURL);
-  await student.goto('/attendance');
-  await expect(student.getByText('No attendance session is running right now.')).toBeVisible();
-  await student.context().close();
+test('with no session a signed-in student sees that nothing is running', async ({ browser, baseURL }) => {
+  const student = await studentPage(browser, baseURL, '2001');
+
+  try {
+    await student.goto('/attendance');
+    await expect(student.getByText('No attendance session is running right now.')).toBeVisible();
+  } finally {
+    await student.context().close();
+  }
 });
 
 test('start a session, students mark attendance, then close it', async ({ page, browser, baseURL }) => {
@@ -32,23 +36,27 @@ test('start a session, students mark attendance, then close it', async ({ page, 
   await expect(statValue('Present')).toHaveText('0');
   await expect(statValue('Absent')).toHaveText('2');
 
-  const student = await publicPage(browser, baseURL);
-  await student.goto('/attendance');
-  await expect(student.getByText('Section B1 — session is active')).toBeVisible();
+  const student = await studentPage(browser, baseURL, '2001');
 
-  // Unknown roll and a roll from another section are rejected.
-  await student.getByPlaceholder('Roll number').fill('999999');
-  await student.getByRole('button', { name: 'Mark Present' }).click();
-  await expect(student.getByText('Roll number not found')).toBeVisible();
+  try {
+    await student.goto('/attendance');
+    await expect(student.getByText('Section B1 — session is active')).toBeVisible();
+    await expect(student.getByText('Present Pat')).toBeVisible();
+    await student.getByRole('button', { name: 'Mark present' }).click();
+    await expect(student.getByText('Attendance marked for roll 2001')).toBeVisible();
+  } finally {
+    await student.context().close();
+  }
 
-  await student.getByPlaceholder('Roll number').fill('2003');
-  await student.getByRole('button', { name: 'Mark Present' }).click();
-  await expect(student.getByText("This roll number isn't in the section currently running")).toBeVisible();
+  const wrongSectionStudent = await studentPage(browser, baseURL, '2003');
 
-  await student.getByPlaceholder('Roll number').fill('2001');
-  await student.getByRole('button', { name: 'Mark Present' }).click();
-  await expect(student.getByText('Attendance marked for roll 2001')).toBeVisible();
-  await student.context().close();
+  try {
+    await wrongSectionStudent.goto('/attendance');
+    await wrongSectionStudent.getByRole('button', { name: 'Mark present' }).click();
+    await expect(wrongSectionStudent.getByText('You are not in the section currently running')).toBeVisible();
+  } finally {
+    await wrongSectionStudent.context().close();
+  }
 
   // The admin page counts who is present and absent (reload instead of waiting for the 5s poll).
   await page.reload();
@@ -74,8 +82,18 @@ test('starting a second session while one is active is rejected', async ({ page,
   await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0);
 });
 
-test('marking attendance twice is harmless', async ({ request }) => {
+test('marking attendance twice is harmless', async ({ request, browser, baseURL }) => {
   await startSession(request, 'B1');
-  await markAttendance(request, '2001');
-  await markAttendance(request, '2001');
+  const student = await studentPage(browser, baseURL, '2001');
+
+  try {
+    await student.goto('/attendance');
+    await student.getByRole('button', { name: 'Mark present' }).click();
+    await expect(student.getByText('Attendance marked for roll 2001')).toBeVisible();
+    await student.reload();
+    await student.getByRole('button', { name: 'Mark present' }).click();
+    await expect(student.getByText('Attendance marked for roll 2001')).toBeVisible();
+  } finally {
+    await student.context().close();
+  }
 });

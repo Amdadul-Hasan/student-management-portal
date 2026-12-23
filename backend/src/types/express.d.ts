@@ -11,5 +11,7 @@ declare global {
 declare module 'express-session' {
   interface SessionData {
     is_admin?: boolean;
+    role?: 'student';
+    user_id?: number;
   }
 }

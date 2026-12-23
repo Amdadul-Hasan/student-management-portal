@@ -14,6 +14,7 @@ import type {
   ExamSubmissionRow,
   MarkAttendanceResult,
   MeResponse,
+  MyAttendanceResponse,
   OkResult,
   Question,
   Section,
@@ -57,8 +58,9 @@ export const api = {
   me: () => request<MeResponse>('/me'),
 
   attendanceStatus: () => request<AttendanceStatus>('/attendance/status'),
-  markAttendance: (roll_number: string) =>
-    request<MarkAttendanceResult>('/attendance/mark', { method: 'POST', body: { roll_number } }),
+  markAttendance: () =>
+    request<MarkAttendanceResult>('/attendance/mark', { method: 'POST' }),
+  myAttendance: () => request<MyAttendanceResponse>('/me/attendance'),
 
   getExamPublic: (token: string) => request<ExamPublic>(`/exams/${token}`),
   startExam: (token: string, roll_number: string) =>
