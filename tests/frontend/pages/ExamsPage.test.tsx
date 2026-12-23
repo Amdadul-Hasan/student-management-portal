@@ -44,6 +44,8 @@ beforeEach(() => {
   });
 });
 
+// Note: ExamsPage now uses ExamQuestionEditor (from EXAM-01) instead of a pasted-JSON textarea,
+// so there is no client-side JSON parsing on this page. Validation is handled by the server.
 describe("ExamsPage", () => {
   it("renders each exam with title, submission count, share link, View submissions link, and Export download link", async () => {
     mockedApi.getExams.mockResolvedValueOnce([
@@ -300,5 +302,52 @@ describe("ExamsPage", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveClass("error");
     expect(alert).toHaveTextContent("Failed to load exams");
+  });
+
+  it("handles invalid question marks in ExamQuestionEditor and shows the server validation error", async () => {
+    mockedApi.createExam.mockRejectedValueOnce(
+      new Error("Each question must have positive marks"),
+    );
+
+    const { user } = renderExamsPage();
+    await waitFor(() => expect(mockedApi.getExams).toHaveBeenCalledTimes(1));
+
+    const titleInput = screen.getByLabelText("Exam title");
+    const questionInput = screen.getByLabelText("Question 1 text");
+    const option1Input = screen.getByLabelText("Question 1 option 1");
+    const option2Input = screen.getByLabelText("Question 1 option 2");
+    const marksInput = screen.getByLabelText("Question 1 marks");
+
+    await user.type(titleInput, "Invalid Marks Exam");
+    await user.type(questionInput, "What is 1 + 1?");
+    await user.type(option1Input, "1");
+    await user.type(option2Input, "2");
+    await user.clear(marksInput);
+
+    await user.click(screen.getByRole("button", { name: "Create Exam" }));
+
+    await waitFor(() => {
+      expect(mockedApi.createExam).toHaveBeenCalledWith(
+        "Invalid Marks Exam",
+        [
+          {
+            type: "single",
+            question: "What is 1 + 1?",
+            options: ["1", "2"],
+            answer: 0,
+            marks: Number.NaN,
+          },
+        ],
+        "",
+        "",
+        null,
+      );
+    });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveClass("error");
+    expect(alert).toHaveTextContent("Each question must have positive marks");
+    expect(titleInput).toHaveValue("Invalid Marks Exam");
+    expect(questionInput).toHaveValue("What is 1 + 1?");
   });
 });
