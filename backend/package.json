@@ -8,6 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "typecheck": "tsc --noEmit",
     "seed:demo": "tsx scripts/seed-demo.ts",
+    "seed:curriculum": "tsx scripts/seed-curriculum.ts",
     "migrate:run": "tsx ../node_modules/typeorm/cli.js migration:run -d src/data-source.ts",
     "migrate:show": "tsx ../node_modules/typeorm/cli.js migration:show -d src/data-source.ts",
     "migrate:revert": "tsx ../node_modules/typeorm/cli.js migration:revert -d src/data-source.ts",

@@ -14,6 +14,7 @@
     "start:backend": "npm run start -w portal-backend",
     "build": "npm run build -w portal-frontend",
     "seed:demo": "npm run seed:demo -w portal-backend",
+    "seed:curriculum": "npm run seed:curriculum -w portal-backend",
     "migrate:run": "npm run migrate:run -w portal-backend",
     "migrate:show": "npm run migrate:show -w portal-backend",
     "migrate:revert": "npm run migrate:revert -w portal-backend",
