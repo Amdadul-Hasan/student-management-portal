@@ -3,6 +3,13 @@ import { defineConfig } from 'vitest/config';
 // tests/e2e is Playwright (npm run test:e2e), not vitest.
 export default defineConfig({
   test: {
+    coverage: {
+      provider: 'v8',
+      include: ['frontend/src/**/*.{ts,tsx}'],
+      exclude: ['frontend/src/main.tsx'],
+      reporter: ['text', 'html'],
+      reportsDirectory: 'coverage',
+    },
     // two separate test groups, each with its own settings
     projects: [
       {
