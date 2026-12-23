@@ -22,7 +22,7 @@ export default defineConfig({
         },
       },
       {
-       oxc: { jsx: { runtime: 'automatic' } }, // JSX without importing React
+        oxc: { jsx: { runtime: 'automatic' } }, // JSX without importing React
         test: {
           name: 'frontend',
           environment: 'jsdom', // fake browser
