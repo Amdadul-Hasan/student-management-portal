@@ -112,6 +112,24 @@ export interface ExamSubmissionRow {
   submitted_at: string;
 }
 
+export interface ExamAnalysisQuestion {
+  index: number;
+  question: string;
+  marks: number;
+  answered: number;
+  correct: number;
+  // correct / submission_count, so unanswered counts as wrong; one decimal, null without submissions
+  percent_correct: number | null;
+  option_counts: number[];
+  correct_options: number[];
+}
+
+// GET /exams/:id/analysis (admin only: includes the answer key).
+export interface ExamAnalysis {
+  submission_count: number;
+  questions: ExamAnalysisQuestion[];
+}
+
 // Body of POST /exams/:token/submit. answers[i] is the chosen option index for question i.
 export interface SubmitExamInput {
   roll_number: string;

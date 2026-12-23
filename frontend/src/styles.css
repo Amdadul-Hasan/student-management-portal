@@ -470,3 +470,5 @@ tbody tr:hover { background: var(--page); }
 .exam-correct-option { display: inline-flex; align-items: center; margin: 0 12px 8px 0; }
 .exam-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .exam-form-fields :disabled { opacity: 0.6; cursor: not-allowed; }
+
+.row-flagged td { background: var(--alt); }
