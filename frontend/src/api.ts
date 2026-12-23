@@ -4,7 +4,7 @@ import type {
   BulkCreateStudentsResult,
   CreateExamResult,
   CreateSessionResult,
-  DashboardRow,
+  DashboardData,
   DeleteStudentResult,
   Exam,
   ExamUpdateInput,
@@ -89,5 +89,5 @@ export const api = {
   getExams: () => request<ExamListItem[]>('/exams'),
   getExamSubmissions: (id: number) => request<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
 
-  getDashboard: (section?: Section) => request<DashboardRow[]>(`/dashboard${sectionQuery(section)}`),
+  getDashboard: (section?: Section) => request<DashboardData>(`/dashboard${sectionQuery(section)}`),
 };
