@@ -1,8 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"],
-    "experimentalDecorators": true
+    "types": ["node", "@testing-library/jest-dom/vitest"],
+    "experimentalDecorators": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
   },
-  "include": ["backend", "shared", "../backend/src/types/*.d.ts"]
+  "include": ["backend", "shared", "frontend", "../backend/src/types/*.d.ts"]
 }
