@@ -7,6 +7,7 @@ import { createReply } from 'portal-shared';
 import { getGoogleConfig } from './env';
 import { authenticate } from './middleware/auth';
 import googleAuth from './routes/auth/google';
+import googleCallback from './routes/auth/google-callback';
 import login from './routes/auth/login';
 import logout from './routes/auth/logout';
 import me from './routes/auth/me';
@@ -141,6 +142,7 @@ export function createApp(db: DataSource): Express {
 
   app.use('/api', login);
   app.use('/api', googleAuth);
+  app.use('/api', googleCallback);
   app.use('/api', logout);
   app.use('/api', me);
 
