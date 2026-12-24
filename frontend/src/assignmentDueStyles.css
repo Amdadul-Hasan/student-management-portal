@@ -1,0 +1,17 @@
+.assignment-due-status {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.assignment-due-status.overdue {
+  color: #b91c1c;
+  background-color: #fee2e2;
+}
+
+.assignment-due-status.due-soon {
+  color: #92400e;
+  background-color: #fef3c7;
+}
