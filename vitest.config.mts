@@ -3,6 +3,13 @@ import { defineConfig } from 'vitest/config';
 // tests/e2e is Playwright (npm run test:e2e), not vitest.
 export default defineConfig({
   test: {
+    coverage: {
+      provider: 'v8',
+      include: ['frontend/src/**/*.{ts,tsx}'],
+      exclude: ['frontend/src/main.tsx'],
+      reporter: [['text', { skipFull: false, maxCols: 120 }], 'html'],
+      reportsDirectory: 'coverage',
+    },
     // two separate test groups, each with its own settings
     projects: [
       {
@@ -15,7 +22,7 @@ export default defineConfig({
         },
       },
       {
-       oxc: { jsx: { runtime: 'automatic' } }, // JSX without importing React
+        oxc: { jsx: { runtime: 'automatic' } }, // JSX without importing React
         test: {
           name: 'frontend',
           environment: 'jsdom', // fake browser
