@@ -4,7 +4,9 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import session from 'express-session';
 import type { DataSource } from 'typeorm';
 import { createReply } from 'portal-shared';
+import { getGoogleConfig } from './env';
 import { authenticate } from './middleware/auth';
+import googleAuth from './routes/auth/google';
 import login from './routes/auth/login';
 import logout from './routes/auth/logout';
 import me from './routes/auth/me';
@@ -61,6 +63,23 @@ function resolveSessionSecret(): string {
   return secret || 'dev-secret-change-me';
 }
 
+function assertGoogleConfigInProduction(): void {
+  if (process.env.NODE_ENV !== 'production') return;
+
+  const { clientId, clientSecret, redirectUri } = getGoogleConfig();
+  const missing = [
+    !clientId?.trim() && 'GOOGLE_CLIENT_ID',
+    !clientSecret?.trim() && 'GOOGLE_CLIENT_SECRET',
+    !redirectUri?.trim() && 'GOOGLE_REDIRECT_URI',
+  ].filter(Boolean);
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required Google OAuth environment variable(s) in production: ${missing.join(', ')}`,
+    );
+  }
+}
+
 // Global error handler (must have exactly 4 parameters)
 const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) return next(err);
@@ -111,6 +130,8 @@ export function createApp(db: DataSource): Express {
       secure: process.env.NODE_ENV === 'production',
     },
   }));
+
+  assertGoogleConfigInProduction();
   
   app.use(authenticate);
 
@@ -119,6 +140,7 @@ export function createApp(db: DataSource): Express {
   });
 
   app.use('/api', login);
+  app.use('/api', googleAuth);
   app.use('/api', logout);
   app.use('/api', me);
 

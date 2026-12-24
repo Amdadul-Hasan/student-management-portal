@@ -12,5 +12,6 @@ declare module 'express-session' {
   interface SessionData {
     role?: Role;
     user_id?: number;
+    oauth_state?: string;
   }
 }
