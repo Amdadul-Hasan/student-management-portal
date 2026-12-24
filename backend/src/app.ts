@@ -43,6 +43,8 @@ import startExam from './routes/exams/start';
 import submitExam from './routes/exams/submit';
 import getDashboard from './routes/dashboard/get';
 import { SqliteSessionStore } from './util/session-store';
+import submitAssignment from './routes/assignments/submit';
+import meAssignments from './routes/assignments/me';
 
 // Built React app (`npm run build`). Absent in dev and tests, where Vite serves the frontend.
 const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
@@ -182,6 +184,9 @@ export function createApp(db: DataSource): Express {
   app.use('/api', getPublicExam);
   app.use('/api', startExam);
   app.use('/api', submitExam);
+
+  app.use('/api', submitAssignment);
+  app.use('/api', meAssignments);
 
   app.use('/api', getDashboard);
 

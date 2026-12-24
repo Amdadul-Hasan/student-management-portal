@@ -13,6 +13,7 @@ import { RubricItemEntity } from './rubric_items';
 import { CheckpointMarkEntity } from './checkpoint_marks';
 import { CheckpointCommentEntity } from './checkpoint_comments';
 import { AssignmentEntity } from './assignments';
+import { AssignmentSubmissionEntity } from './assignment_submissions';
 
 export {
   AssignmentEntity,
@@ -30,6 +31,7 @@ export {
   RubricItemEntity,
   CheckpointMarkEntity,
   CheckpointCommentEntity,
+  AssignmentSubmissionEntity,
 };
 
 export const entities = [
@@ -48,4 +50,5 @@ export const entities = [
   CheckpointMarkEntity,
   CheckpointCommentEntity,
   AssignmentEntity,
+  AssignmentSubmissionEntity,
 ];

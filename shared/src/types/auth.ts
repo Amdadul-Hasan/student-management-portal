@@ -3,6 +3,7 @@ export type Role = 'admin' | 'student';
 export interface AuthUser {
   role: Role | null;
   user_id: number | null;
+  student_id?: number;
 }
 
 export interface LoginInput {

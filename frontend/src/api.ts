@@ -33,6 +33,8 @@ import type {
   StartExamResult,
   SubmitExamResult,
   Term,
+  AssignmentSubmission,
+  StudentAssignment,
 } from 'portal-shared';
 
 const BASE = '/api';
@@ -121,4 +123,8 @@ export const api = {
   getExamAnalysis: (id: number) => request<ExamAnalysis>(`/exams/${id}/analysis`),
 
   getDashboard: (section?: Section) => request<DashboardData>(`/dashboard${sectionQuery(section)}`),
+  getStudentAssignments: () => request<StudentAssignment[]>('/me/assignments'),
+  getStudentAssignment: (id: number) => request<StudentAssignment>(`/me/assignments/${id}`),
+  submitAssignmentLink: (id: number, url: string) =>
+    request<AssignmentSubmission>(`/assignments/${id}/submission`, { method: 'POST', body: { url } }),
 };
