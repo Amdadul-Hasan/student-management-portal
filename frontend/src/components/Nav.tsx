@@ -28,6 +28,7 @@ export default function Nav({ student = false }: { student?: boolean }) {
           <NavLink to="/semesters">Semesters</NavLink>
           <NavLink to="/exams">Exams</NavLink>
           <NavLink to="/assignments">Assignments</NavLink>
+          <NavLink to="/content">Course content</NavLink>
           <NavLink to="/me/assignments">My Assignments</NavLink>
         </>
       )}

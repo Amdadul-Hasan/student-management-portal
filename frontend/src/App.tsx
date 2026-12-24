@@ -14,6 +14,7 @@ import SemestersPage from './pages/SemestersPage';
 import ExamsPage from './pages/ExamsPage';
 import ExamSubmissionsPage from './pages/ExamSubmissionsPage';
 import AssignmentsPage from './pages/AssignmentsPage';
+import CourseContentPage from './pages/CourseContentPage';
 import ExamAnalysisPage from './pages/ExamAnalysisPage';
 import Nav from './components/Nav';
 import StudentAssignmentsPage from './pages/StudentAssignmentsPage';
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="/exams" element={<ProtectedRoute role={role}><Nav /><ExamsPage /></ProtectedRoute>} />
         <Route path="/exams/:id/submissions" element={<ProtectedRoute role={role}><Nav /><ExamSubmissionsPage /></ProtectedRoute>} />
         <Route path="/assignments" element={<ProtectedRoute role={role}><Nav /><AssignmentsPage /></ProtectedRoute>} />
+        <Route path="/content" element={<ProtectedRoute role={role}><Nav /><CourseContentPage /></ProtectedRoute>} />
         <Route path="/exams/:id/analysis" element={<ProtectedRoute role={role}><Nav /><ExamAnalysisPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

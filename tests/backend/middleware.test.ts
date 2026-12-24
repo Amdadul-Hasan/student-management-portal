@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
 import type { AuthUser } from '../../shared/src/types/auth';
-import { authenticate, requireAdmin } from '../../backend/src/middleware/auth';
+import { authenticate, requireAdmin, requireSignedIn } from '../../backend/src/middleware/auth';
 
 function fakeReq(session?: Record<string, unknown>, user?: AuthUser) {
   return { session, user } as unknown as Request;
@@ -46,6 +46,25 @@ describe('requireAdmin', () => {
     const { res, status } = fakeRes();
     const next = vi.fn();
     requireAdmin(fakeReq(undefined, { role: 'admin', user_id: null }), res, next as NextFunction);
+    expect(next).toHaveBeenCalledOnce();
+    expect(status).not.toHaveBeenCalled();
+  });
+});
+
+describe('requireSignedIn', () => {
+  it('replies 401 with the failure envelope when role is null', () => {
+    const { res, status, json } = fakeRes();
+    const next = vi.fn();
+    requireSignedIn(fakeReq(undefined, { role: null, user_id: null }), res, next as NextFunction);
+    expect(status).toHaveBeenCalledWith(401);
+    expect(json).toHaveBeenCalledWith({ success: false, data: null, error: 'Not authenticated' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it.each(['admin', 'student'] as const)('calls next and sends nothing for role %s', (role) => {
+    const { res, status } = fakeRes();
+    const next = vi.fn();
+    requireSignedIn(fakeReq(undefined, { role, user_id: role === 'student' ? 5 : null }), res, next as NextFunction);
     expect(next).toHaveBeenCalledOnce();
     expect(status).not.toHaveBeenCalled();
   });
