@@ -502,3 +502,4 @@ tbody tr:hover { background: var(--page); }
   .assignment-fields,
   .assignment-markdown { grid-template-columns: 1fr; }
 }
+.row-flagged td { background: var(--alt); }

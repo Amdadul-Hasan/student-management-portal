@@ -11,6 +11,7 @@ import SemestersPage from './pages/SemestersPage';
 import ExamsPage from './pages/ExamsPage';
 import ExamSubmissionsPage from './pages/ExamSubmissionsPage';
 import AssignmentsPage from './pages/AssignmentsPage';
+import ExamAnalysisPage from './pages/ExamAnalysisPage';
 import Nav from './components/Nav';
 
 function ProtectedRoute({ isAdmin, children }: { isAdmin: boolean | null; children: ReactNode }) {
@@ -59,6 +60,10 @@ export default function App() {
         <Route
           path="/assignments"
           element={<ProtectedRoute isAdmin={isAdmin}><Nav /><AssignmentsPage /></ProtectedRoute>}
+          />
+          <Route
+          path="/exams/:id/analysis"
+          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><ExamAnalysisPage /></ProtectedRoute>}
         />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

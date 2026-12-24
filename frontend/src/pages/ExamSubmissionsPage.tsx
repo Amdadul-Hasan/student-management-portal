@@ -20,6 +20,7 @@ export default function ExamSubmissionsPage() {
     <div className="page">
       <h1>Submissions</h1>
       <p><Link to="/exams">Back to exams</Link></p>
+      <p><Link to={`/exams/${id}/analysis`}>Item analysis</Link></p>
       {error && <p className="error">{error}</p>}
 
       <div className="card">

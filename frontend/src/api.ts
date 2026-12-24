@@ -11,6 +11,7 @@ import type {
   DeleteAssignmentResult,
   DeleteStudentResult,
   Exam,
+  ExamAnalysis,
   ExamUpdateInput,
   UpdateExamResult,
   ExamListItem,
@@ -116,6 +117,7 @@ export const api = {
     request<UpdateExamResult>(`/exams/${id}`, { method: 'PUT', body }),
   getExams: () => request<ExamListItem[]>('/exams'),
   getExamSubmissions: (id: number) => request<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
+  getExamAnalysis: (id: number) => request<ExamAnalysis>(`/exams/${id}/analysis`),
 
   getDashboard: (section?: Section) => request<DashboardRow[]>(`/dashboard${sectionQuery(section)}`),
 };

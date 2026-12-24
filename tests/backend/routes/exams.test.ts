@@ -38,6 +38,7 @@ describe('exams auth', () => {
       request(t.app).get('/api/exams'),
       request(t.app).get(`/api/exams/${exam.id}/submissions`),
       request(t.app).get(`/api/exams/${exam.id}/export`),
+      request(t.app).get(`/api/exams/${exam.id}/analysis`),
     ];
     for (const res of await Promise.all(calls)) expectFailure(res, 401, 'Not authenticated');
   });
@@ -736,5 +737,75 @@ describe('legacy questions without type', () => {
     expect(res.status).toBe(200);
     const [, first] = readXlsx(res.body);
     expect(first[2]).toBe(5);
+  });
+});
+
+describe('GET /api/exams/:id/analysis', () => {
+  async function addSubmission(examId: number, answers: unknown[]) {
+    const student_id = await insertStudent(t.db, nextRoll());
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: examId, student_id, answers: JSON.stringify(answers), score: 0 });
+  }
+
+  it('counts answers per question, treating null, out-of-range and missing entries as no answer', async () => {
+    const exam = await createExam();
+
+    await addSubmission(exam.id, [0, 2]);
+    await addSubmission(exam.id, [0, 1]);
+    await addSubmission(exam.id, [1, null]);
+    await addSubmission(exam.id, [7, -1]);
+    await addSubmission(exam.id, [0]);
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data).toEqual({
+      submission_count: 5,
+      questions: [
+        { index: 0, question: 'Q1', marks: 2, answered: 4, correct: 3, percent_correct: 60, option_counts: [3, 1], correct_options: [0] },
+        { index: 1, question: 'Q2', marks: 3, answered: 2, correct: 1, percent_correct: 20, option_counts: [0, 1, 1], correct_options: [2] },
+      ],
+    });
+  });
+
+  it('counts every selected option of a multiple-answer question', async () => {
+    const exam = await createExam([{ type: 'multiple', question: 'Q1', options: ['A', 'B', 'C'], answers: [0, 2], marks: 2 }]);
+
+    await addSubmission(exam.id, [[2, 0]]);
+    await addSubmission(exam.id, [[0]]);
+    await addSubmission(exam.id, [[]]);
+    await addSubmission(exam.id, [null]);
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data.questions).toEqual([
+      { index: 0, question: 'Q1', marks: 2, answered: 2, correct: 1, percent_correct: 25, option_counts: [2, 0, 1], correct_options: [0, 2] },
+    ]);
+  });
+
+  it('rounds percent_correct to one decimal', async () => {
+    const exam = await createExam();
+
+    await addSubmission(exam.id, [0, 2]);
+    await addSubmission(exam.id, [0, 2]);
+    await addSubmission(exam.id, [1, 0]);
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data.questions.map((q: { percent_correct: number }) => q.percent_correct)).toEqual([66.7, 66.7]);
+  });
+
+  it('returns null percentages when there are no submissions', async () => {
+    const exam = await createExam();
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data.submission_count).toBe(0);
+    expect(data.questions).toMatchObject([
+      { answered: 0, correct: 0, percent_correct: null, option_counts: [0, 0] },
+      { answered: 0, correct: 0, percent_correct: null, option_counts: [0, 0, 0] },
+    ]);
+  });
+
+  it('returns 404 for an unknown exam', async () => {
+    expectFailure(await t.admin.get('/api/exams/999999/analysis'), 404, 'Exam not found');
   });
 });
