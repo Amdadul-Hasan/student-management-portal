@@ -7,6 +7,7 @@ import { StudentEntity } from './students';
 import { SemesterEntity } from './semesters';
 import { LabEntity } from './labs';
 import { MaterialEntity } from './materials';
+import { UserEntity } from './users';
 
 export {
   AttendanceEntity,
@@ -18,6 +19,7 @@ export {
   SemesterEntity,
   LabEntity,
   MaterialEntity,
+  UserEntity,
 };
 
 export const entities = [
@@ -30,4 +32,5 @@ export const entities = [
   SectionEntity,
   LabEntity,
   MaterialEntity,
+  UserEntity,
 ];
