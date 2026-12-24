@@ -514,3 +514,25 @@ tbody tr:hover { background: var(--page); }
   .assignment-markdown { grid-template-columns: 1fr; }
 }
 .row-flagged td { background: var(--alt); }
+
+/* Course content management */
+.content-lab-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+.content-lab-header h2 { margin: 0; }
+.content-lab-grid { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 0 16px; }
+.content-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.content-field-label { color: var(--mute); font-size: 14px; }
+.content-field input,
+.content-field textarea { margin: 0; }
+.content-materials { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--hair); }
+.content-materials h3 { margin-bottom: 12px; }
+.content-material-form { display: grid; grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: end; margin-top: 14px; }
+.content-material-form .content-field { margin-bottom: 0; }
+.content-material-form input { margin: 0; }
+.content-material-form button { min-height: 52px; }
+.content-material-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.content-material-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+.content-material-link { color: var(--ink); font-weight: 600; text-decoration-color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .content-lab-grid,
+  .content-material-form { grid-template-columns: 1fr; }
+}

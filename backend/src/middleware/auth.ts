@@ -13,6 +13,15 @@ export const authenticate: RequestHandler = (req, _res, next) => {
   next();
 };
 
+export const requireSignedIn: RequestHandler = (req, res, next) => {
+  if (req.user.role === null) {
+    createReply(res, 401, { error: 'Not authenticated' });
+    return;
+  }
+
+  next();
+};
+
 export const requireAdmin: RequestHandler = (req, res, next) => {
   if (req.user.role === 'admin') return next();
   createReply(res, 401, { error: 'Not authenticated' });

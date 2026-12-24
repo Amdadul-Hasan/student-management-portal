@@ -47,6 +47,13 @@ import getDashboard from './routes/dashboard/get';
 import { SqliteSessionStore } from './util/session-store';
 import submitAssignment from './routes/assignments/submit';
 import meAssignments from './routes/assignments/me';
+import listLabs from './routes/labs/list';
+import updateLab from './routes/labs/update';
+import listMaterials from './routes/materials/list';
+import createMaterial from './routes/materials/create';
+import reorderMaterials from './routes/materials/reorder';
+import updateMaterial from './routes/materials/update';
+import removeMaterial from './routes/materials/remove';
 
 const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
 const hasFrontendBuild = fs.existsSync(FRONTEND_DIST);
@@ -170,6 +177,14 @@ export function createApp(db: DataSource): Express {
 
   app.use('/api', submitAssignment);
   app.use('/api', meAssignments);
+  app.use('/api', listLabs);
+  app.use('/api', updateLab);
+  app.use('/api', listMaterials);
+  app.use('/api', createMaterial);
+  // Register /materials/order before /materials/:id so "order" is not treated as an id.
+  app.use('/api', reorderMaterials);
+  app.use('/api', updateMaterial);
+  app.use('/api', removeMaterial);
   app.use('/api', getDashboard);
   app.use('/api', (_req, res) => createReply(res, 404, { error: 'Not found' }));
 
