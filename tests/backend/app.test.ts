@@ -18,6 +18,12 @@ afterEach(async () => {
 
 const STRONG_SECRET = 'a-sufficiently-long-production-secret';
 
+function stubProductionGoogleEnv() {
+  vi.stubEnv('GOOGLE_CLIENT_ID', 'test-client-id.apps.googleusercontent.com');
+  vi.stubEnv('GOOGLE_CLIENT_SECRET', 'test-client-secret');
+  vi.stubEnv('GOOGLE_REDIRECT_URI', 'https://portal.example.edu/api/auth/google/callback');
+}
+
 describe('app basics', () => {
   it('GET /api/health returns ok in the success envelope', async () => {
     const res = await request(createApp(db)).get('/api/health');
@@ -46,6 +52,7 @@ describe('SESSION_SECRET in production', () => {
   it('createApp succeeds when SESSION_SECRET is strong', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('SESSION_SECRET', STRONG_SECRET);
+    stubProductionGoogleEnv();
     const res = await request(createApp(db)).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ success: true, data: { ok: true }, error: null });
@@ -67,6 +74,7 @@ describe('session cookie in production', () => {
     // Set-Cookie, and the instructor gets bounced back to /login forever.
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('SESSION_SECRET', STRONG_SECRET);
+    stubProductionGoogleEnv();
     const res = await request(createApp(db)).post('/api/login').set('X-Forwarded-Proto', 'https').send(ADMIN);
 
     expect(res.status).toBe(200);
@@ -88,6 +96,7 @@ describe('session cookie in production', () => {
     // locks in the surrounding security behavior.
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('SESSION_SECRET', STRONG_SECRET);
+    stubProductionGoogleEnv();
     const res = await request(createApp(db)).post('/api/login').send(ADMIN);
 
     expect(res.status).toBe(200);
@@ -195,7 +204,7 @@ describe('login session persistence', () => {
 
     const restarted = createApp(db);
     const me = await request(restarted).get('/api/me').set('Cookie', cookie);
-    expect(expectSuccess(me)).toEqual({ is_admin: true });
+    expect(expectSuccess(me)).toEqual({ role: 'admin', user_id: null });
   });
 
   it('forgets the session after logout', async () => {
@@ -205,6 +214,6 @@ describe('login session persistence', () => {
     await request(app).post('/api/logout').set('Cookie', cookie);
 
     const me = await request(createApp(db)).get('/api/me').set('Cookie', cookie);
-    expect(expectSuccess(me)).toEqual({ is_admin: false });
+    expect(expectSuccess(me)).toEqual({ role: null, user_id: null });
   });
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import type { Role } from 'portal-shared';
 import { api } from './api';
 import AttendancePage from './pages/AttendancePage';
 import ExamPage from './pages/ExamPage';
@@ -14,17 +15,18 @@ import AssignmentsPage from './pages/AssignmentsPage';
 import ExamAnalysisPage from './pages/ExamAnalysisPage';
 import Nav from './components/Nav';
 
-function ProtectedRoute({ isAdmin, children }: { isAdmin: boolean | null; children: ReactNode }) {
-  if (isAdmin === null) return <p>Loading...</p>;
-  if (!isAdmin) return <Navigate to="/login" replace />;
+function ProtectedRoute({ role, children }: { role: Role | null | undefined; children: ReactNode }) {
+  if (role === undefined) return <p>Loading...</p>;
+
+  if (role !== 'admin') return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
 export default function App() {
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [role, setRole] = useState<Role | null | undefined>(undefined);
 
   useEffect(() => {
-    api.me().then((d) => setIsAdmin(d.is_admin)).catch(() => setIsAdmin(false));
+    api.me().then((d) => setRole(d.role)).catch(() => setRole(null));
   }, []);
 
   return (
@@ -32,38 +34,38 @@ export default function App() {
       <Routes>
         <Route path="/attendance" element={<AttendancePage />} />
         <Route path="/exam/:token" element={<ExamPage />} />
-        <Route path="/login" element={<LoginPage onLogin={() => setIsAdmin(true)} />} />
+        <Route path="/login" element={<LoginPage onLogin={() => setRole('admin')} />} />
         <Route
           path="/dashboard"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><DashboardPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><DashboardPage /></ProtectedRoute>}
         />
         <Route
           path="/sessions"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><SessionsPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><SessionsPage /></ProtectedRoute>}
         />
         <Route
           path="/students"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><StudentsPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><StudentsPage /></ProtectedRoute>}
         />
         <Route
           path="/semesters"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><SemestersPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><SemestersPage /></ProtectedRoute>}
         />
         <Route
           path="/exams"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><ExamsPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><ExamsPage /></ProtectedRoute>}
         />
         <Route
           path="/exams/:id/submissions"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><ExamSubmissionsPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><ExamSubmissionsPage /></ProtectedRoute>}
         />
         <Route
           path="/assignments"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><AssignmentsPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><AssignmentsPage /></ProtectedRoute>}
           />
           <Route
           path="/exams/:id/analysis"
-          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><ExamAnalysisPage /></ProtectedRoute>}
+          element={<ProtectedRoute role={role}><Nav /><ExamAnalysisPage /></ProtectedRoute>}
         />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

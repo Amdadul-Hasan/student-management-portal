@@ -162,6 +162,7 @@ code {
   background: var(--surface);
 }
 .centered-card h1 { font-size: clamp(36px, 9vw, 48px); }
+.centered-card .error { margin-top: 16px; }
 
 /* Forms */
 input,
@@ -295,6 +296,16 @@ input[type='radio']:focus-visible { outline: 2px solid var(--accent); outline-of
   color: var(--ink);
 }
 .btn-ghost:hover { background: var(--page); }
+.oauth-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
 .btn-dark { background: var(--inv); color: var(--inv-ink); }
 .btn-dark:hover { background: var(--inv-hover); }
 

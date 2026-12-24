@@ -45,3 +45,13 @@ test('logout returns to login and protects the app again', async ({ page }) => {
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('login page shows Google sign-in link and readable OAuth errors', async ({ page }) => {
+  await page.goto('/login');
+  const googleLink = page.getByRole('link', { name: 'Sign in with Google' });
+  await expect(googleLink).toBeVisible();
+  await expect(googleLink).toHaveAttribute('href', '/api/auth/google');
+
+  await page.goto('/login?error=google_denied');
+  await expect(page.getByRole('alert')).toHaveText('Google sign-in was cancelled.');
+});
