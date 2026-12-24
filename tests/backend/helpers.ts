@@ -21,6 +21,7 @@ import {
   RubricItemEntity,
   StudentEntity,
   UserEntity,
+  EnrollmentEntity,
 } from '../../backend/src/schemas';
 
 export const ADMIN = { username: 'prof', password: 'secret123' };
@@ -57,6 +58,7 @@ export function useTestApp(): TestApp {
       ExamEntity,
       SessionEntity,
       UserEntity,
+      EnrollmentEntity,
       StudentEntity,
     ]) {
       await ctx.db.getRepository(entity).clear();

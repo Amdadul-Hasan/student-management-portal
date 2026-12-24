@@ -14,6 +14,7 @@ import { SemesterEntity } from './semesters';
 import { SessionEntity } from './sessions';
 import { StudentEntity } from './students';
 import { UserEntity } from './users';
+import { EnrollmentEntity } from './enrollments';
 
 export {
   AssignmentEntity,
@@ -32,6 +33,7 @@ export {
   SessionEntity,
   StudentEntity,
   UserEntity,
+  EnrollmentEntity,
 };
 
 export const entities = [
@@ -51,4 +53,5 @@ export const entities = [
   CheckpointCommentEntity,
   AssignmentEntity,
   AssignmentSubmissionEntity,
+  EnrollmentEntity,
 ];

@@ -15,7 +15,7 @@ afterEach(async () => {
 it('creates all expected tables', async () => {
   const rows: { name: string }[] = await db.query("SELECT name FROM sqlite_master WHERE type = 'table'");
   const tables = rows.map((r) => r.name);
-  for (const t of ['students', 'sessions', 'attendance', 'exams', 'exam_submissions', 'semesters', 'sections', 'labs', 'materials', 'users', 'checkpoints', 'rubric_items', 'checkpoint_marks', 'checkpoint_comments']) {
+  for (const t of ['students', 'sessions', 'attendance', 'exams', 'exam_submissions', 'semesters', 'sections', 'labs', 'materials', 'users', 'checkpoints', 'rubric_items', 'checkpoint_marks', 'checkpoint_comments', 'enrollments']) {
     expect(tables, `missing table ${t}`).toContain(t);
   }
 });
