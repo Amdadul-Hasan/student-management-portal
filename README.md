@@ -59,7 +59,9 @@ npm run test:e2e    # playwright, headless (needs `npx playwright install chromi
    stick, and you'll be bounced straight back to `/login`. See the comment
    at the top of `nginx.conf.example` for details.
 
-Pushes to `develop` deploy automatically via `.github/workflows/deploy.yml`.
+Pushes to `master` deploy automatically via `.github/workflows/deploy.yml`. To release, open a pull request from `develop` into `master`.
+
+On a pull request, `/grade` suggests a mark and then merges the pull request into `develop`. Questions in issue or pull request comments are answered by an AI teaching assistant; `/ask <question>` forces a reply.
 Prerequisites:
 
 1. Repository secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` and `APP_DIR`.
