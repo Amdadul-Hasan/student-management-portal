@@ -84,6 +84,13 @@ function findMissingRoutes(registered: string[], documented: string[]): string[]
   return registered.filter((route) => !docSet.has(route));
 }
 
+function getRegisteredApiRoutes(db: DataSource): string[] {
+  const app = createApp(db);
+  const stack = (app as unknown as { router: { stack: RouterLayer[] } }).router.stack;
+
+  return collectRoutes(stack).filter((route) => route.split(' ')[1].startsWith('/api/'));
+}
+
 describe('API reference documentation', () => {
   let db: DataSource;
 
@@ -96,9 +103,7 @@ describe('API reference documentation', () => {
   });
 
   it('documents every registered /api route in docs/api.md', () => {
-    const app = createApp(db);
-    const stack = (app as unknown as { router: { stack: RouterLayer[] } }).router.stack;
-    const registered = collectRoutes(stack).filter((route) => route.split(' ')[1].startsWith('/api/'));
+    const registered = getRegisteredApiRoutes(db);
     const documented = parseDocumentedRoutes(readFileSync(API_DOCS_PATH, 'utf8'));
 
     expect(registered.length).toBeGreaterThan(0);
@@ -106,9 +111,7 @@ describe('API reference documentation', () => {
   });
 
   it('does not list stale routes in docs/api.md that are not registered', () => {
-    const app = createApp(db);
-    const stack = (app as unknown as { router: { stack: RouterLayer[] } }).router.stack;
-    const registered = collectRoutes(stack).filter((route) => route.split(' ')[1].startsWith('/api/'));
+    const registered = getRegisteredApiRoutes(db);
     const documented = parseDocumentedRoutes(readFileSync(API_DOCS_PATH, 'utf8'));
 
     expect(findMissingRoutes(documented, registered)).toEqual([]);
