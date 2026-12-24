@@ -8,6 +8,7 @@ import type { Section } from 'portal-shared';
 import { createDb } from '../../backend/src/db';
 import { createApp } from '../../backend/src/app';
 import {
+  AssignmentEntity,
   AttendanceEntity,
   CheckpointCommentEntity,
   CheckpointEntity,
@@ -44,6 +45,7 @@ export function useTestApp(): TestApp {
 
   beforeEach(async () => {
     for (const entity of [
+      AssignmentEntity,
       CheckpointMarkEntity,
       CheckpointCommentEntity,
       RubricItemEntity,
