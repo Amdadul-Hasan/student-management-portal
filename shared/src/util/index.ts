@@ -1,3 +1,4 @@
+export * from './attendance';
 export * from './createReply';
 export * from './grading';
 export * from './questions';
