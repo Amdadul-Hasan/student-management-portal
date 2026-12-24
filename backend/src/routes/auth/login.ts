@@ -62,7 +62,7 @@ router.post('/login', loginLimiter, (req, res) => {
       return createReply(res, 500, { error: 'Session regeneration failed' });
     }
 
-    req.session.is_admin = true;
+    req.session.role = 'admin';
 
     // Save session before responding
     req.session.save((saveErr) => {

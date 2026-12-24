@@ -25,8 +25,8 @@ it('can click under fake timers', async () => {
 });
 
 it('mockedApi is the mocked api', async () => {
-  mockedApi.me.mockResolvedValue({ is_admin: true });
-  await expect(api.me()).resolves.toEqual({ is_admin: true });
+  mockedApi.me.mockResolvedValue({ role: 'admin', user_id: null });
+  await expect(api.me()).resolves.toEqual({ role: 'admin', user_id: null });
 });
 
 it('stubDialog opens and closes a dialog', () => {

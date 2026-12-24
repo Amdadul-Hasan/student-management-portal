@@ -1,5 +1,8 @@
+export type Role = 'admin' | 'student';
+
 export interface AuthUser {
-  is_admin: boolean;
+  role: Role | null;
+  user_id: number | null;
 }
 
 export interface LoginInput {
