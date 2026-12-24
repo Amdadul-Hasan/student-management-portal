@@ -18,6 +18,8 @@ export default function Nav() {
       <NavLink to="/sessions">Sessions</NavLink>
       <NavLink to="/students">Students</NavLink>
       <NavLink to="/exams">Exams</NavLink>
+      <NavLink to="/semesters">Semesters</NavLink>
+      <NavLink to="/assignments">Assignments</NavLink>
       <button className="theme-toggle" onClick={toggleTheme}>{theme === 'light' ? 'Dark mode' : 'Light mode'}</button>
       <button onClick={() => api.logout().then(() => { window.location.href = '/login'; })}>Logout</button>
     </nav>

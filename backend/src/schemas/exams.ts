@@ -26,6 +26,9 @@ export class ExamEntity {
   @Column({ type: 'text', unique: true })
   share_token!: string;
 
+  @Column({ type: 'integer', nullable: true })
+  semester_id!: number | null;
+
   @Column({ type: 'text', default: () => 'CURRENT_TIMESTAMP' })
   created_at!: string;
 }

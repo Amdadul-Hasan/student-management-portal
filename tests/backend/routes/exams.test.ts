@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { binary, expectFailure, expectSuccess, insertStudent, readXlsx, useTestApp, insertRow } from '../helpers';
-import { ExamEntity, ExamSubmissionEntity, StudentEntity } from '../../../backend/src/schemas';
+import { binary, expectFailure, expectSuccess, insertStudent, readXlsx, useTestApp, insertRow, activeSemesterId } from '../helpers';
+import { ExamEntity, ExamSubmissionEntity, SemesterEntity, StudentEntity } from '../../../backend/src/schemas';
 
 const t = useTestApp();
 
@@ -38,6 +38,7 @@ describe('exams auth', () => {
       request(t.app).get('/api/exams'),
       request(t.app).get(`/api/exams/${exam.id}/submissions`),
       request(t.app).get(`/api/exams/${exam.id}/export`),
+      request(t.app).get(`/api/exams/${exam.id}/analysis`),
     ];
     for (const res of await Promise.all(calls)) expectFailure(res, 401, 'Not authenticated');
   });
@@ -81,9 +82,15 @@ describe('POST /api/exams', () => {
     it('a blank question text', () => bad([{ question: '   ', options: ['A', 'B'], answer: 0, marks: 2 }], /question/));
     it('a missing question text', () => bad([{ options: ['A', 'B'], answer: 0, marks: 2 }], /question/));
     it('a non-object question', () => bad(['Q1'], /question|must be of type object/));
-    it('an invalid question type', () => bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
+    it('an invalid question type', () => bad([{ type: 'checkbox', question: 'Q1', options: ['A', 'B'], answers: [0], marks: 2 }], /type/));
     it('an empty question type', () => bad([{ type: '', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
     it('a non-string question type', () => bad([{ type: 123, question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
+    it('multiple answers must be non-empty unique valid indexes', () => {
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [], marks: 2 }], /answers/);
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [0, 0], marks: 2 }], /answers/);
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [2], marks: 2 }], /answers/);
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [0.5], marks: 2 }], /answers/);
+    });
   });
 
   it('rejects a missing title or missing questions', async () => {
@@ -106,13 +113,30 @@ describe('POST /api/exams', () => {
     const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
     expect(JSON.parse(stored.questions)).toEqual(typed);
   });
+
+  it('creates a multiple-answer question and hides both answer fields publicly', async () => {
+    const exam = await createExam([
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ]);
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
+    expect(JSON.parse(stored.questions)).toEqual([
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ]);
+
+    const publicData = expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`));
+    expect(publicData.questions).toEqual([
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], marks: 4 },
+    ]);
+    expect(JSON.stringify(publicData)).not.toContain('answers');
+  });
 });
 
 describe('GET /api/exams', () => {
   it('lists exams with submission counts, newest first', async () => {
     await insertStudent(t.db, nextRoll());
-    await insertRow(t.db, ExamEntity, { title: 'Old', questions: '[]', share_token: 't-old', created_at: '2020-01-01 00:00:00' });
-    await insertRow(t.db, ExamEntity, { title: 'New', questions: '[]', share_token: 't-new', created_at: '2024-01-01 00:00:00' });
+    const semesterId = await activeSemesterId(t.db);
+    await insertRow(t.db, ExamEntity, { title: 'Old', questions: '[]', share_token: 't-old', created_at: '2020-01-01 00:00:00', semester_id: semesterId });
+    await insertRow(t.db, ExamEntity, { title: 'New', questions: '[]', share_token: 't-new', created_at: '2024-01-01 00:00:00', semester_id: semesterId });
     const old = await t.db.getRepository(ExamEntity).findOneByOrFail({ share_token: 't-old' });
     const student = await t.db.getRepository(StudentEntity).findOneByOrFail({});
     await insertRow(t.db, ExamSubmissionEntity, { exam_id: old.id, student_id: student.id, answers: '[]', score: 0 });
@@ -126,6 +150,46 @@ describe('GET /api/exams', () => {
 
   it('returns an empty list with no exams', async () => {
     expect(expectSuccess(await t.admin.get('/api/exams'))).toEqual([]);
+  });
+});
+
+describe('GET /api/exams semester filter', () => {
+  const semesterId = async () => (await activeSemesterId(t.db));
+
+  it('tags a new exam with the active semester', async () => {
+    const exam = await createExam();
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
+    expect(stored.semester_id).toBe(await semesterId());
+  });
+
+  it('returns only the requested semester', async () => {
+    const active = await semesterId();
+    const otherSemester = await insertRow(t.db, SemesterEntity, { term: 'Spring', year: 2025, is_active: false, is_archived: false });
+    await insertRow(t.db, ExamEntity, { title: 'Active', questions: '[]', share_token: 't-active', semester_id: active });
+    await insertRow(t.db, ExamEntity, { title: 'Other', questions: '[]', share_token: 't-other', semester_id: otherSemester });
+
+    const activeList = expectSuccess(await t.admin.get(`/api/exams?semester_id=${active}`));
+    expect(activeList.map((e: { title: string }) => e.title)).toEqual(['Active']);
+
+    const otherList = expectSuccess(await t.admin.get(`/api/exams?semester_id=${otherSemester}`));
+    expect(otherList.map((e: { title: string }) => e.title)).toEqual(['Other']);
+  });
+
+  it('defaults to the active semester', async () => {
+    const active = await semesterId();
+    const otherSemester = await insertRow(t.db, SemesterEntity, { term: 'Fall', year: 2024, is_active: false, is_archived: false });
+    await insertRow(t.db, ExamEntity, { title: 'Active', questions: '[]', share_token: 't-active', semester_id: active });
+    await insertRow(t.db, ExamEntity, { title: 'Other', questions: '[]', share_token: 't-other', semester_id: otherSemester });
+
+    const data = expectSuccess(await t.admin.get('/api/exams'));
+    expect(data.map((e: { title: string }) => e.title)).toEqual(['Active']);
+  });
+
+  it('rejects a bad semester_id with 400', async () => {
+    await createExam();
+    expectFailure(await t.admin.get('/api/exams?semester_id=abc'), 400);
+    expectFailure(await t.admin.get('/api/exams?semester_id=0'), 400);
+    expectFailure(await t.admin.get('/api/exams?semester_id=-1'), 400);
   });
 });
 
@@ -223,6 +287,27 @@ describe('POST /api/exams/:token/submit (public)', () => {
     const exam = await createExam();
     const data = expectSuccess(await submit(exam.share_token, { roll_number: roll, answers: [0, null] }));
     expect(data).toEqual({ score: 2, max_score: 5 });
+  });
+
+  it('grades multiple-answer submissions all-or-nothing', async () => {
+    const questions = [
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ];
+
+    const exactRoll = nextRoll();
+    await insertStudent(t.db, exactRoll);
+    const exactExam = await createExam(questions);
+    expect(expectSuccess(await submit(exactExam.share_token, { roll_number: exactRoll, answers: [[2, 0]] }))).toEqual({ score: 4, max_score: 4 });
+
+    const missingRoll = nextRoll();
+    await insertStudent(t.db, missingRoll);
+    const missingExam = await createExam(questions, 'Missing Quiz');
+    expect(expectSuccess(await submit(missingExam.share_token, { roll_number: missingRoll, answers: [[0]] }))).toEqual({ score: 0, max_score: 4 });
+
+    const wrongShapeRoll = nextRoll();
+    await insertStudent(t.db, wrongShapeRoll);
+    const wrongShapeExam = await createExam(questions, 'Wrong Shape Quiz');
+    expect(expectSuccess(await submit(wrongShapeExam.share_token, { roll_number: wrongShapeRoll, answers: [0] }))).toEqual({ score: 0, max_score: 4 });
   });
 
   it('accepts a submission with no answers and scores zero', async () => {
@@ -514,6 +599,42 @@ describe('EXAM-02: fix answers and marks after start with regrading', () => {
     return { exam, body };
   };
 
+  it('edits a multiple-answer key and regrades exact and partial submissions', async () => {
+    const questions = [
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ];
+    const body = { title: 'Multiple regrade exam', questions, ...openWindow(), story: null };
+    const exam = expectSuccess(await t.admin.post('/api/exams').send(body), 201) as {
+      id: number;
+      title: string;
+      share_token: string;
+    };
+    const [r1, r2] = [nextRoll(), nextRoll()];
+    await insertStudent(t.db, r1);
+    await insertStudent(t.db, r2);
+
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r1, answers: [[0, 2]] }))).toEqual({ score: 4, max_score: 4 });
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r2, answers: [[0]] }))).toEqual({ score: 0, max_score: 4 });
+
+    const changed = [{
+      type: 'multiple',
+      question: 'Choose two',
+      options: ['A', 'B', 'C'],
+      answers: [1, 2],
+      marks: 4,
+    }];
+    const res = expectSuccess(await update(exam.id, { ...body, questions: changed }));
+    expect(res.regraded).toBe(2);
+
+    const rows = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/submissions`)) as { roll_number: string; score: number }[];
+    expect(rows.find((row) => row.roll_number === r1)?.score).toBe(0);
+    expect(rows.find((row) => row.roll_number === r2)?.score).toBe(0);
+
+    const r3 = nextRoll();
+    await insertStudent(t.db, r3);
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r3, answers: [[2, 1]] }))).toEqual({ score: 4, max_score: 4 });
+  });
+
   it('regrades all existing submissions from stored answers when a correct answer changes', async () => {
     const { exam, body } = await createOpen();
     const [r1, r2] = [nextRoll(), nextRoll()];
@@ -616,5 +737,75 @@ describe('legacy questions without type', () => {
     expect(res.status).toBe(200);
     const [, first] = readXlsx(res.body);
     expect(first[2]).toBe(5);
+  });
+});
+
+describe('GET /api/exams/:id/analysis', () => {
+  async function addSubmission(examId: number, answers: unknown[]) {
+    const student_id = await insertStudent(t.db, nextRoll());
+    await insertRow(t.db, ExamSubmissionEntity, { exam_id: examId, student_id, answers: JSON.stringify(answers), score: 0 });
+  }
+
+  it('counts answers per question, treating null, out-of-range and missing entries as no answer', async () => {
+    const exam = await createExam();
+
+    await addSubmission(exam.id, [0, 2]);
+    await addSubmission(exam.id, [0, 1]);
+    await addSubmission(exam.id, [1, null]);
+    await addSubmission(exam.id, [7, -1]);
+    await addSubmission(exam.id, [0]);
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data).toEqual({
+      submission_count: 5,
+      questions: [
+        { index: 0, question: 'Q1', marks: 2, answered: 4, correct: 3, percent_correct: 60, option_counts: [3, 1], correct_options: [0] },
+        { index: 1, question: 'Q2', marks: 3, answered: 2, correct: 1, percent_correct: 20, option_counts: [0, 1, 1], correct_options: [2] },
+      ],
+    });
+  });
+
+  it('counts every selected option of a multiple-answer question', async () => {
+    const exam = await createExam([{ type: 'multiple', question: 'Q1', options: ['A', 'B', 'C'], answers: [0, 2], marks: 2 }]);
+
+    await addSubmission(exam.id, [[2, 0]]);
+    await addSubmission(exam.id, [[0]]);
+    await addSubmission(exam.id, [[]]);
+    await addSubmission(exam.id, [null]);
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data.questions).toEqual([
+      { index: 0, question: 'Q1', marks: 2, answered: 2, correct: 1, percent_correct: 25, option_counts: [2, 0, 1], correct_options: [0, 2] },
+    ]);
+  });
+
+  it('rounds percent_correct to one decimal', async () => {
+    const exam = await createExam();
+
+    await addSubmission(exam.id, [0, 2]);
+    await addSubmission(exam.id, [0, 2]);
+    await addSubmission(exam.id, [1, 0]);
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data.questions.map((q: { percent_correct: number }) => q.percent_correct)).toEqual([66.7, 66.7]);
+  });
+
+  it('returns null percentages when there are no submissions', async () => {
+    const exam = await createExam();
+
+    const data = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/analysis`));
+
+    expect(data.submission_count).toBe(0);
+    expect(data.questions).toMatchObject([
+      { answered: 0, correct: 0, percent_correct: null, option_counts: [0, 0] },
+      { answered: 0, correct: 0, percent_correct: null, option_counts: [0, 0, 0] },
+    ]);
+  });
+
+  it('returns 404 for an unknown exam', async () => {
+    expectFailure(await t.admin.get('/api/exams/999999/analysis'), 404, 'Exam not found');
   });
 });

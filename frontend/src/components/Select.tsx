@@ -7,9 +7,10 @@ interface SelectProps<T extends string> {
   onChange: (value: T) => void;
   options: { value: T; label: string }[];
   label: string; // accessible name of the trigger button
+  disabled?: boolean;
 }
 
-export default function Select<T extends string>({ value, onChange, options, label }: SelectProps<T>) {
+export default function Select<T extends string>({ value, onChange, options, label, disabled = false }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -23,6 +24,8 @@ export default function Select<T extends string>({ value, onChange, options, lab
   }, [open]);
 
   function toggle() {
+    if (disabled) return;
+
     setActive(Math.max(selected, 0));
     setOpen((o) => !o);
   }
@@ -47,7 +50,16 @@ export default function Select<T extends string>({ value, onChange, options, lab
 
   return (
     <div className="select" ref={ref}>
-      <button type="button" className="select-trigger" aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={toggle} onKeyDown={onKeyDown}>
+      <button
+        type="button"
+        className="select-trigger"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={toggle}
+        onKeyDown={onKeyDown}
+        disabled={disabled}
+      >
         {options[selected]?.label}
         <span className="select-caret" />
       </button>

@@ -8,11 +8,18 @@ import type { Section } from 'portal-shared';
 import { createDb } from '../../backend/src/db';
 import { createApp } from '../../backend/src/app';
 import {
+  AssignmentEntity,
   AttendanceEntity,
+  CheckpointCommentEntity,
+  CheckpointEntity,
+  CheckpointMarkEntity,
   ExamEntity,
   ExamSubmissionEntity,
+  SemesterEntity,
+  RubricItemEntity,
   SessionEntity,
   StudentEntity,
+  UserEntity,
 } from '../../backend/src/schemas';
 
 export const ADMIN = { username: 'prof', password: 'secret123' };
@@ -37,7 +44,19 @@ export function useTestApp(): TestApp {
   });
 
   beforeEach(async () => {
-    for (const entity of [ExamSubmissionEntity, AttendanceEntity, ExamEntity, SessionEntity, StudentEntity]) {
+    for (const entity of [
+      AssignmentEntity,
+      CheckpointMarkEntity,
+      CheckpointCommentEntity,
+      RubricItemEntity,
+      CheckpointEntity,
+      ExamSubmissionEntity,
+      AttendanceEntity,
+      ExamEntity,
+      SessionEntity,
+      UserEntity,
+      StudentEntity,
+    ]) {
       await ctx.db.getRepository(entity).clear();
     }
   });
@@ -80,6 +99,14 @@ export async function insertRow<T extends object>(
 
 export function insertStudent(db: DataSource, roll_number: string, section: Section = 'A1', name = `Student ${roll_number}`) {
   return insertRow(db, StudentEntity, { roll_number, name, section });
+}
+
+// Id of the active semester. Tests that insert ExamEntity rows directly must pass
+// a semester_id, otherwise the list route filters them out.
+export async function activeSemesterId(db: DataSource): Promise<number> {
+  const semester = await db.getRepository(SemesterEntity).findOneBy({ is_active: true });
+  if (!semester) throw new Error('No active semester in test database');
+  return semester.id;
 }
 
 // Reads an xlsx buffer back into rows of strings and numbers.
