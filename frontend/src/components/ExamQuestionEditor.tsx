@@ -41,10 +41,11 @@ export default function ExamQuestionEditor({
       ),
     );
   }
+
   function moveQuestion(index: number, direction: -1 | 1) {
     const newIndex = index + direction;
 
-    if (newIndex < 0 || newIndex >= questions.length || locked) {
+    if (locked || newIndex < 0 || newIndex >= questions.length) {
       return;
     }
 
@@ -63,6 +64,7 @@ export default function ExamQuestionEditor({
 
     if (type === "multiple") {
       const answers = q.type === "single" ? [q.answer] : q.answers;
+
       onChange(
         questions.map((item, i) =>
           i === index
@@ -78,6 +80,7 @@ export default function ExamQuestionEditor({
       );
     } else {
       const answer = q.type === "multiple" ? (q.answers[0] ?? 0) : q.answer;
+
       onChange(
         questions.map((item, i) =>
           i === index
@@ -102,6 +105,7 @@ export default function ExamQuestionEditor({
     const answers = q.answers.includes(option)
       ? q.answers.filter((answer) => answer !== option)
       : [...q.answers, option].sort((a, b) => a - b);
+
     change(index, { answers });
   }
 
@@ -112,11 +116,13 @@ export default function ExamQuestionEditor({
     if (q.type === "single") {
       const answer =
         q.answer === option ? 0 : q.answer > option ? q.answer - 1 : q.answer;
+
       change(index, { options, answer });
     } else {
       const answers = q.answers
         .filter((answer) => answer !== option)
         .map((answer) => (answer > option ? answer - 1 : answer));
+
       change(index, { options, answers });
     }
   }
@@ -124,9 +130,11 @@ export default function ExamQuestionEditor({
   return (
     <div className="exam-question-editor">
       <h3>Questions</h3>
+
       {questions.map((q, index) => (
         <fieldset className="exam-question-fields" key={index}>
           <legend>Question {index + 1}</legend>
+
           <div className="exam-editor-actions">
             <button
               type="button"
@@ -148,6 +156,7 @@ export default function ExamQuestionEditor({
               ↓ Move Down
             </button>
           </div>
+
           <Select
             value={q.type}
             onChange={(type) => changeType(index, type)}
@@ -158,6 +167,7 @@ export default function ExamQuestionEditor({
             label={`Question ${index + 1} type`}
             disabled={locked}
           />
+
           <label>
             Question {index + 1} text
             <textarea
@@ -167,6 +177,7 @@ export default function ExamQuestionEditor({
               onChange={(e) => change(index, { question: e.target.value })}
             />
           </label>
+
           {q.options.map((option, i) => (
             <div className="exam-option-editor" key={i}>
               <label>
@@ -184,6 +195,7 @@ export default function ExamQuestionEditor({
                   }
                 />
               </label>
+
               <label className="exam-correct-option">
                 {q.type === "single" ? (
                   <input
@@ -201,6 +213,7 @@ export default function ExamQuestionEditor({
                 )}
                 Correct option {i + 1}
               </label>
+
               <button
                 type="button"
                 className="btn-ghost"
@@ -211,6 +224,7 @@ export default function ExamQuestionEditor({
               </button>
             </div>
           ))}
+
           <label>
             Question {index + 1} marks
             <input
@@ -221,6 +235,7 @@ export default function ExamQuestionEditor({
               onChange={(e) => change(index, { marks: e.target.valueAsNumber })}
             />
           </label>
+
           <div className="exam-editor-actions">
             <button
               type="button"
@@ -230,6 +245,7 @@ export default function ExamQuestionEditor({
             >
               Add option
             </button>
+
             <button
               type="button"
               className="btn-ghost"
@@ -241,6 +257,7 @@ export default function ExamQuestionEditor({
           </div>
         </fieldset>
       ))}
+
       <button
         type="button"
         className="btn-ghost"

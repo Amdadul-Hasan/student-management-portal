@@ -55,12 +55,16 @@ describe("ExamQuestionEditor question reordering", () => {
 
     expect(updated[0].question).toBe("Question B");
     expect(updated[0].type).toBe("multiple");
+    expect(updated[0].options).toEqual(["B1", "B2", "B3"]);
+    expect(updated[0].marks).toBe(3);
 
     if (updated[0].type === "multiple") {
       expect(updated[0].answers).toEqual([0, 2]);
     }
 
     expect(updated[1].question).toBe("Question A");
+    expect(updated[1].options).toEqual(["A1", "A2"]);
+    expect(updated[1].marks).toBe(2);
 
     if (updated[1].type === "single") {
       expect(updated[1].answer).toBe(1);
@@ -77,10 +81,17 @@ describe("ExamQuestionEditor question reordering", () => {
 
     const updated = onChange.mock.calls[0][0];
 
+    expect(updated[0].question).toBe("Question B");
     expect(updated[1].question).toBe("Question A");
+    expect(updated[1].options).toEqual(["A1", "A2"]);
+    expect(updated[1].marks).toBe(2);
 
     if (updated[1].type === "single") {
       expect(updated[1].answer).toBe(1);
+    }
+
+    if (updated[0].type === "multiple") {
+      expect(updated[0].answers).toEqual([0, 2]);
     }
   });
 
@@ -108,11 +119,19 @@ describe("ExamQuestionEditor question reordering", () => {
     ).toBeDisabled();
 
     expect(
+      screen.getByRole("button", { name: "Move question 1 down" }),
+    ).toBeDisabled();
+
+    expect(
       screen.getByRole("button", { name: "Move question 2 up" }),
     ).toBeDisabled();
 
     expect(
       screen.getByRole("button", { name: "Move question 2 down" }),
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole("button", { name: "Move question 3 up" }),
     ).toBeDisabled();
 
     expect(
