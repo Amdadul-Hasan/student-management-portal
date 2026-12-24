@@ -2,6 +2,8 @@ name: Grade PR
 
 # A student comments "/grade" on their pull request to get an AI-suggested mark out of 5.
 # The instructor confirms the final mark. See .github/grader/grade.mjs for the rubric.
+# A successfully graded PR is then merged into develop, whatever the mark. PRs with conflicts,
+# or that change .github/, are left open. Nothing reaches the VPS until develop is merged into master.
 #
 # Required repository secret:
 #   CLAUDE_CODE_OAUTH_TOKEN  token from `claude setup-token`
@@ -9,6 +11,7 @@ name: Grade PR
 # Rules:
 #   - Only the PR author (or the repo owner) can request grading.
 #   - Students get one grading run per PR per rolling 24 hours. The repo owner has no limit.
+#     A PR that was graded but not merged (conflicts, new commits) can be graded again at once.
 #   - Draft PRs, PRs whose CI failed or is still running, and very large diffs are not graded.
 #   - When the PR cannot be graded for a reason the student cannot fix, the instructor is mentioned.
 #
@@ -43,6 +46,9 @@ jobs:
     if: ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, '/grade') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      graded: ${{ steps.post.outputs.graded }}
+      head_sha: ${{ steps.gate.outputs.head_sha }}
 
     steps:
       - name: Check whether this PR can be graded
@@ -84,6 +90,10 @@ jobs:
               return reply(`this pull request is a draft. Mark it ready for review, then comment \`/grade\` again.`);
             }
 
+            if (pr.mergeable === false) {
+              return reply(`this pull request has merge conflicts with \`${pr.base.ref}\`, so it was not graded. Merge the latest \`${pr.base.ref}\` into your branch, resolve the conflicts, push, then comment \`/grade\` again.`);
+            }
+
             // Daily limit: count earlier grading runs (successful or failed) in the last 24 hours.
             const comments = await github.paginate(github.rest.issues.listComments, {
               ...common,
@@ -95,7 +105,13 @@ jobs:
               (c.body || '').includes(GRADE_MARKER) &&
               Date.now() - new Date(c.created_at).getTime() < DAY_MS,
             );
-            if (recent.length > 0 && !isOwner) {
+            // A grade whose merge was blocked does not count against the limit.
+            const lastBlocked = comments.filter((c) =>
+              c.user.login === 'github-actions[bot]' && (c.body || '').includes('<!-- pr-merge-blocked -->'),
+            ).pop();
+            const blocked = lastBlocked && recent.length > 0 &&
+              new Date(lastBlocked.created_at) >= new Date(recent[recent.length - 1].created_at);
+            if (recent.length > 0 && !blocked && !isOwner) {
               const next = new Date(new Date(recent[recent.length - 1].created_at).getTime() + DAY_MS);
               return reply(`this pull request was already graded in the last 24 hours. You can request grading again after ${next.toUTCString()}.`);
             }
@@ -214,6 +230,7 @@ jobs:
         run: node trusted/.github/grader/grade.mjs
 
       - name: Post result
+        id: post
         if: steps.gate.outputs.proceed == 'true'
         uses: actions/github-script@v7
         env:
@@ -269,11 +286,81 @@ jobs:
 
             _This mark was suggested by an AI reviewer. The instructor confirms the final mark._`,
             });
+            core.setOutput('graded', 'true');
+
+  # Separate job so that only this one can write to the repository. It runs no PR code.
+  merge:
+    needs: grade
+    if: ${{ needs.grade.outputs.graded == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+
+    steps:
+      - name: Merge the graded pull request into develop
+        uses: actions/github-script@v7
+        env:
+          HEAD_SHA: ${{ needs.grade.outputs.head_sha }}
+        with:
+          script: |
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const instructor = process.env.INSTRUCTOR;
+            const common = { owner: context.repo.owner, repo: context.repo.repo };
+            const number = context.payload.issue.number;
+            const sha = process.env.HEAD_SHA;
+            const comment = (body) => github.rest.issues.createComment({ ...common, issue_number: number, body });
+
+            // GitHub computes `mergeable` asynchronously.
+            let pr;
+            for (let attempt = 0; attempt < 5; attempt += 1) {
+              ({ data: pr } = await github.rest.pulls.get({ ...common, pull_number: number }));
+              if (pr.mergeable !== null) break;
+              await sleep(3000);
+            }
+            const author = pr.user.login;
+
+            if (pr.state !== 'open' || pr.draft) return;
+
+            // Only develop is auto-merged. Merging into master deploys to the VPS.
+            if (pr.base.ref !== 'develop') {
+              return comment(`This pull request targets \`${pr.base.ref}\`, so it was not merged automatically. cc @${instructor}`);
+            }
+
+            if (pr.head.sha !== sha) {
+              return comment(`<!-- pr-merge-blocked -->\n@${author} new commits were pushed while grading, so this pull request was not merged. Comment \`/grade\` again.`);
+            }
+
+            // Workflows and the grader run with repository secrets, so a person has to review changes to them.
+            const files = await github.paginate(github.rest.pulls.listFiles, { ...common, pull_number: number, per_page: 100 });
+            const isProtected = (name) => Boolean(name) && name.startsWith('.github/');
+            if (files.some((f) => isProtected(f.filename) || isProtected(f.previous_filename))) {
+              return comment(`This pull request changes files under \`.github/\`, so it needs a manual review and merge. cc @${instructor}`);
+            }
+
+            const conflictBody = `<!-- pr-merge-blocked -->\n@${author} this pull request was graded but could not be merged because it has merge conflicts with \`develop\`. Merge the latest \`develop\` into your branch, resolve the conflicts, push, then comment \`/grade\` again.`;
+            if (pr.mergeable === false) return comment(conflictBody);
+
+            try {
+              await github.rest.pulls.merge({ ...common, pull_number: number, sha, merge_method: 'merge' });
+            } catch (error) {
+              core.warning(error.message);
+              const { data: latest } = await github.rest.pulls.get({ ...common, pull_number: number });
+              if (latest.mergeable === false) return comment(conflictBody);
+              return comment(`Automatic merge failed: ${error.message}\n\ncc @${instructor}`);
+            }
+
+            // Events caused by the Actions token do not start other workflows, so do their work here.
+            await comment(`<!-- merge-thanks -->\nThanks @${author}, your pull request has been merged into \`develop\`.`);
+            await github.rest.actions.createWorkflowDispatch({ ...common, workflow_id: 'pr-merge-conflict.yml', ref: 'develop' });
 
   # Runs when the grade job itself crashes or times out, so the instructor always hears about it.
   notify-failure:
-    needs: grade
-    if: ${{ failure() && needs.grade.result == 'failure' }}
+    needs: [grade, merge]
+    if: ${{ failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -288,5 +375,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.payload.issue.number,
-              body: `<!-- pr-grade-notice -->\n@${commenter} the grading workflow failed before it could finish, so this pull request was not graded. The instructor will look into it. [Workflow run](${runUrl})${mention}`,
+              body: `<!-- pr-grade-notice -->\n@${commenter} the grade and merge workflow failed before it could finish. The instructor will look into it. [Workflow run](${runUrl})${mention}`,
             });

@@ -2,11 +2,11 @@ name: Deploy
 
 on:
   push:
-    branches: [develop]
+    branches: [master]
 
 # Never run two deploys at once; a newer push waits for the running one.
 concurrency:
-  group: deploy-develop
+  group: deploy-master
   cancel-in-progress: false
 
 jobs:

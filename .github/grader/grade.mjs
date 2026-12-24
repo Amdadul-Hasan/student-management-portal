@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { isAllowed, readGuard } from './guard.mjs';
 
 const MODEL = 'claude-haiku-5-5';
 const EFFORT = 'medium';
@@ -141,6 +142,7 @@ async function grade() {
       systemPrompt: SYSTEM_PROMPT,
       tools: ['Read', 'Grep', 'Glob'],
       allowedTools: ['Read', 'Grep', 'Glob'],
+      hooks: readGuard(prDir),
       permissionMode: 'dontAsk',
       settingSources: [],
       mcpServers: {},
@@ -185,6 +187,21 @@ function selfTest() {
     }
     if (!threw) throw new Error(`expected rejection for ${JSON.stringify(bad)}`);
   }
+  const root = process.cwd();
+  const denied = [
+    ['Read', { file_path: '/proc/self/environ' }],
+    ['Read', { file_path: '../x' }],
+    ['Read', { file_path: '~/.ssh/id_rsa' }],
+    ['Grep', { pattern: 'a', path: '..' }],
+    ['Grep', { pattern: 'a', glob: '../*' }],
+    ['Glob', { pattern: '/etc/*' }],
+    ['Glob', { pattern: '{/etc,src}/*' }],
+  ];
+  for (const [tool, input] of denied) {
+    if (isAllowed(root, tool, input)) throw new Error(`guard allowed ${tool} ${JSON.stringify(input)}`);
+  }
+  if (!isAllowed(root, 'Read', { file_path: join(root, 'grade.mjs') })) throw new Error('guard denied a file inside');
+  if (!isAllowed(root, 'Glob', { pattern: 'src/**/*.{ts,tsx}' })) throw new Error('guard denied a normal pattern');
   console.log('self-test passed');
 }
 
