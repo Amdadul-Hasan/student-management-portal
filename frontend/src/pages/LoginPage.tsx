@@ -1,37 +1,45 @@
-import React, { useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import React, { useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "../api";
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
-  invalid_state: 'Your sign-in session expired or was invalid. Please try again.',
-  google_denied: 'Google sign-in was cancelled.',
-  google_failed: 'Google sign-in failed. Please try again.',
-  email_not_verified: 'Your Google account email is not verified.',
+  invalid_state:
+    "Your sign-in session expired or was invalid. Please try again.",
+  google_denied: "Google sign-in was cancelled.",
+  google_failed: "Google sign-in failed. Please try again.",
+  email_not_verified: "Your Google account email is not verified.",
 };
 
 function getOAuthErrorMessage(code: string | null): string {
-  if (!code) return '';
+  if (!code) return "";
 
-  return OAUTH_ERROR_MESSAGES[code] ?? 'Sign-in failed. Please try again.';
+  return OAUTH_ERROR_MESSAGES[code] ?? "Sign-in failed. Please try again.";
 }
 
-export default function LoginPage({ onLogin }: { onLogin: () => void }) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+export default function LoginPage({
+  onLogin,
+}: {
+  onLogin: () => Promise<void>;
+}) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const displayedError = formError !== null ? formError : getOAuthErrorMessage(searchParams.get('error'));
+  const displayedError =
+    formError !== null
+      ? formError
+      : getOAuthErrorMessage(searchParams.get("error"));
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setFormError('');
+    setFormError("");
 
     try {
       await api.login(username, password);
-      onLogin();
-      navigate('/dashboard');
+      await onLogin();
+      navigate("/dashboard");
     } catch (err) {
       setFormError((err as Error).message);
     }
@@ -41,8 +49,17 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
     <div className="centered-card">
       <h1>CSE 3100 — Instructor Login</h1>
       <form onSubmit={handleSubmit}>
-        <input placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input
+          placeholder="Username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+        <input
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
         <button type="submit">Log in</button>
       </form>
       <a className="btn-ghost oauth-link" href="/api/auth/google">
