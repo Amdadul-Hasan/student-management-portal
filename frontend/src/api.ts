@@ -17,6 +17,7 @@ import type {
   OkResult,
   Question,
   Section,
+  Semester,
   SessionDetail,
   SessionListItem,
   Student,
@@ -24,6 +25,7 @@ import type {
   StudentUpdateInput,
   StartExamResult,
   SubmitExamResult,
+  Term,
 } from 'portal-shared';
 
 const BASE = '/api';
@@ -55,6 +57,12 @@ export const api = {
     request<OkResult>('/login', { method: 'POST', body: { username, password } }),
   logout: () => request<OkResult>('/logout', { method: 'POST' }),
   me: () => request<MeResponse>('/me'),
+
+  getSemesters: () => request<Semester[]>('/semesters'),
+  createSemester: (term: Term, year: number) =>
+    request<Semester>('/semesters', { method: 'POST', body: { term, year } }),
+  activateSemester: (id: number) => request<OkResult>(`/semesters/${id}/activate`, { method: 'PATCH' }),
+  archiveSemester: (id: number) => request<OkResult>(`/semesters/${id}/archive`, { method: 'PATCH' }),
 
   attendanceStatus: () => request<AttendanceStatus>('/attendance/status'),
   markAttendance: (roll_number: string) =>

@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import SessionsPage from './pages/SessionsPage';
 import StudentsPage from './pages/StudentsPage';
+import SemestersPage from './pages/SemestersPage';
 import ExamsPage from './pages/ExamsPage';
 import ExamSubmissionsPage from './pages/ExamSubmissionsPage';
 import Nav from './components/Nav';
@@ -41,6 +42,10 @@ export default function App() {
         <Route
           path="/students"
           element={<ProtectedRoute isAdmin={isAdmin}><Nav /><StudentsPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/semesters"
+          element={<ProtectedRoute isAdmin={isAdmin}><Nav /><SemestersPage /></ProtectedRoute>}
         />
         <Route
           path="/exams"

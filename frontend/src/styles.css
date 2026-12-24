@@ -328,6 +328,7 @@ th {
 td { padding: 16px 12px; border-top: 1px solid var(--hair); text-align: left; }
 td.actions { text-align: right; white-space: nowrap; }
 td.actions button + button { margin-left: 8px; }
+.semesters button:disabled { opacity: 0.5; cursor: not-allowed; }
 tbody tr:hover { background: var(--page); }
 
 /* Row lists */
