@@ -14,6 +14,7 @@ import SemestersPage from "./pages/SemestersPage";
 import ExamsPage from "./pages/ExamsPage";
 import ExamSubmissionsPage from "./pages/ExamSubmissionsPage";
 import AssignmentsPage from "./pages/AssignmentsPage";
+import CourseContentPage from "./pages/CourseContentPage";
 import ExamAnalysisPage from "./pages/ExamAnalysisPage";
 import Nav from "./components/Nav";
 import StudentAssignmentsPage from "./pages/StudentAssignmentsPage";
@@ -117,6 +118,7 @@ export default function App() {
           }
         />
         <Route path="/exam/:token" element={<ExamPage />} />
+
         <Route
           path="/login"
           element={
@@ -128,6 +130,7 @@ export default function App() {
             />
           }
         />
+
         <Route
           path="/dashboard"
           element={
@@ -192,6 +195,15 @@ export default function App() {
           }
         />
         <Route
+          path="/content"
+          element={
+            <ProtectedRoute role={role}>
+              <Nav />
+              <CourseContentPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/exams/:id/analysis"
           element={
             <ProtectedRoute role={role}>
@@ -200,6 +212,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>

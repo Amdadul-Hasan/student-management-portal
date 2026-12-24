@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { StudentAssignment } from 'portal-shared';
 import { api } from '../api';
+import { AssignmentDueDisplay } from '../AssignmentDueDisplay';
 
 const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('en-US', {
   dateStyle: 'medium',
@@ -39,9 +40,24 @@ export default function StudentAssignmentsPage() {
 
             return (
               <li key={assignment.id}>
-                <strong><Link to={`/me/assignments/${assignment.id}`}>{assignment.title}</Link></strong>
-                <span className="meta">Due {fmtDateTime(assignment.due_at)}</span>
-                <span className="meta spacer">{assignment.is_team ? 'Team submission coming soon' : status}</span>
+                <strong>
+                  <Link to={`/me/assignments/${assignment.id}`}>
+                    {assignment.title}
+                  </Link>
+                </strong>
+
+                <span className="meta">
+                  Due {fmtDateTime(assignment.due_at)}
+                </span>
+
+                <AssignmentDueDisplay
+                  dueAt={assignment.due_at}
+                  hasSubmission={Boolean(assignment.submission)}
+                />
+
+                <span className="meta spacer">
+                  {assignment.is_team ? 'Team submission coming soon' : status}
+                </span>
               </li>
             );
           })}
