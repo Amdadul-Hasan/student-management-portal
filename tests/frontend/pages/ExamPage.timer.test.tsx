@@ -10,22 +10,6 @@ import { makeExamPublic } from '../fixtures';
 
 const token = 'test-token';
 const roll = '1001';
-const storageValues = new Map<string, string>();
-const memoryLocalStorage: Storage = {
-  get length() {
-    return storageValues.size;
-  },
-  clear: () => storageValues.clear(),
-  getItem: (key) => storageValues.get(key) ?? null,
-  key: (index) => Array.from(storageValues.keys())[index] ?? null,
-  removeItem: (key) => storageValues.delete(key),
-  setItem: (key, value) => storageValues.set(key, String(value)),
-};
-
-Object.defineProperty(globalThis, 'localStorage', {
-  configurable: true,
-  value: memoryLocalStorage,
-});
 
 function renderExam() {
   return renderWithRouter(<ExamPage />, {
@@ -45,6 +29,12 @@ async function startExam(remainingSeconds: number | null, studentRoll = roll) {
   await screen.findByRole('timer');
 
   return view;
+}
+
+function expectNoAnswersChecked() {
+  screen.getAllByRole('radio').forEach((radio) => {
+    expect(radio).not.toBeChecked();
+  });
 }
 
 beforeEach(() => {
@@ -152,7 +142,7 @@ describe('ExamPage timer and autosave', () => {
 
     await startExam(90, '1002');
 
-    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expectNoAnswersChecked();
   });
 
   it('ignores saved arrays with the wrong length', async () => {
@@ -167,7 +157,7 @@ describe('ExamPage timer and autosave', () => {
 
     await startExam(90);
 
-    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expectNoAnswersChecked();
   });
 
   it('ignores saved text that is not valid JSON', async () => {
@@ -175,7 +165,7 @@ describe('ExamPage timer and autosave', () => {
 
     await startExam(90);
 
-    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expectNoAnswersChecked();
   });
 
   it('ignores invalid values inside a saved array', async () => {
@@ -183,7 +173,7 @@ describe('ExamPage timer and autosave', () => {
 
     await startExam(90);
 
-    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expectNoAnswersChecked();
   });
 
   it('removes the autosave key after a successful submit', async () => {
