@@ -10,3 +10,4 @@ export * from './semester';
 export * from './section';
 export * from './content';
 export * from './checkpoint';
+export * from './assignment';

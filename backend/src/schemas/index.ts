@@ -12,8 +12,10 @@ import { CheckpointEntity } from './checkpoints';
 import { RubricItemEntity } from './rubric_items';
 import { CheckpointMarkEntity } from './checkpoint_marks';
 import { CheckpointCommentEntity } from './checkpoint_comments';
+import { AssignmentEntity } from './assignments';
 
 export {
+  AssignmentEntity,
   AttendanceEntity,
   ExamEntity,
   ExamSubmissionEntity,
@@ -45,4 +47,5 @@ export const entities = [
   RubricItemEntity,
   CheckpointMarkEntity,
   CheckpointCommentEntity,
+  AssignmentEntity,
 ];

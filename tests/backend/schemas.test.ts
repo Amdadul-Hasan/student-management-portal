@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import type { Section } from 'portal-shared';
 import { createDb, migrations } from '../../backend/src/db';
 import { AddSections1797701422193 } from '../../backend/src/migrations/1797701422193-AddSections';
-import { entities, ExamEntity, SectionEntity, SemesterEntity, SessionEntity, StudentEntity } from '../../backend/src/schemas';
+import { AssignmentEntity, entities, ExamEntity, SectionEntity, SemesterEntity, SessionEntity, StudentEntity } from '../../backend/src/schemas';
 import { insertRow } from './helpers';
 
 let db: DataSource;
@@ -153,5 +153,28 @@ describe('migrations', () => {
     const session = await db.getRepository(SessionEntity).findOneByOrFail({ id: sessionId });
     expect(session.started_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     expect(session.closed_at).toBeNull();
+  });
+
+    describe('assignments', () => {
+    const semesterId = () => insertRow(db, SemesterEntity, { term: 'Spring', year: 2100 });
+    const values = (semester_id: number) => ({ semester_id, title: 'HW1', due_at: '2100-01-01T00:00:00Z', max_marks: 10 });
+
+    it('fills defaults', async () => {
+      const id = await insertRow(db, AssignmentEntity, values(await semesterId()));
+      const row = await db.getRepository(AssignmentEntity).findOneByOrFail({ id });
+      expect(row.description).toBe('');
+      expect(row.is_team).toBe(false);
+      expect(row.submission_type).toBe('link');
+      expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    });
+
+    it('rejects an invalid submission_type', async () => {
+      const bad = { ...values(await semesterId()), submission_type: 'email' as 'link' };
+      await expect(insertRow(db, AssignmentEntity, bad)).rejects.toThrow(/CHECK/);
+    });
+
+    it('rejects an unknown semester_id', async () => {
+      await expect(insertRow(db, AssignmentEntity, values(999))).rejects.toThrow(/FOREIGN KEY/);
+    });
   });
 });
