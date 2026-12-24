@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
+import type { AuthUser } from '../../shared/src/types/auth';
 import { authenticate, requireAdmin } from '../../backend/src/middleware/auth';
 
-function fakeReq(session?: { is_admin?: unknown }, user?: { is_admin: boolean }) {
+function fakeReq(session?: Record<string, unknown>, user?: AuthUser) {
   return { session, user } as unknown as Request;
 }
 
@@ -13,38 +14,29 @@ function fakeRes() {
 }
 
 describe('authenticate', () => {
-  it('sets is_admin true from an admin session', () => {
-    const req = fakeReq({ is_admin: true });
+  it.each([
+    ['an admin session', { role: 'admin' }, { role: 'admin', user_id: null }],
+    ['a student session', { role: 'student', user_id: 5 }, { role: 'student', user_id: 5 }],
+    ['an empty session', {}, { role: null, user_id: null }],
+    ['no session', undefined, { role: null, user_id: null }],
+    ['unknown values', { role: 'Admin', user_id: '5' }, { role: null, user_id: null }],
+    ['a legacy is_admin session', { is_admin: true }, { role: null, user_id: null }],
+  ])('builds req.user from %s', (_name, session, expected) => {
+    const req = fakeReq(session);
     const next = vi.fn();
+
     authenticate(req, {} as Response, next as NextFunction);
-    expect(req.user).toEqual({ is_admin: true });
+
+    expect(req.user).toEqual(expected);
     expect(next).toHaveBeenCalledOnce();
-  });
-
-  it('sets is_admin false for a session without the flag', () => {
-    const req = fakeReq({});
-    authenticate(req, {} as Response, vi.fn());
-    expect(req.user).toEqual({ is_admin: false });
-  });
-
-  it('sets is_admin false when there is no session at all', () => {
-    const req = fakeReq(undefined);
-    authenticate(req, {} as Response, vi.fn());
-    expect(req.user).toEqual({ is_admin: false });
-  });
-
-  it('always yields a boolean', () => {
-    const req = fakeReq({ is_admin: 1 });
-    authenticate(req, {} as Response, vi.fn());
-    expect(req.user.is_admin).toBe(true);
   });
 });
 
 describe('requireAdmin', () => {
-  it('replies 401 with the failure envelope for a non-admin', () => {
+  it.each(['student', null] as const)('replies 401 with the failure envelope for role %s', (role) => {
     const { res, status, json } = fakeRes();
     const next = vi.fn();
-    requireAdmin(fakeReq(undefined, { is_admin: false }), res, next as NextFunction);
+    requireAdmin(fakeReq(undefined, { role, user_id: null }), res, next as NextFunction);
     expect(status).toHaveBeenCalledWith(401);
     expect(json).toHaveBeenCalledWith({ success: false, data: null, error: 'Not authenticated' });
     expect(next).not.toHaveBeenCalled();
@@ -53,7 +45,7 @@ describe('requireAdmin', () => {
   it('calls next and sends nothing for an admin', () => {
     const { res, status } = fakeRes();
     const next = vi.fn();
-    requireAdmin(fakeReq(undefined, { is_admin: true }), res, next as NextFunction);
+    requireAdmin(fakeReq(undefined, { role: 'admin', user_id: null }), res, next as NextFunction);
     expect(next).toHaveBeenCalledOnce();
     expect(status).not.toHaveBeenCalled();
   });

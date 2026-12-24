@@ -195,7 +195,7 @@ describe('login session persistence', () => {
 
     const restarted = createApp(db);
     const me = await request(restarted).get('/api/me').set('Cookie', cookie);
-    expect(expectSuccess(me)).toEqual({ is_admin: true });
+    expect(expectSuccess(me)).toEqual({ role: 'admin', user_id: null });
   });
 
   it('forgets the session after logout', async () => {
@@ -205,6 +205,6 @@ describe('login session persistence', () => {
     await request(app).post('/api/logout').set('Cookie', cookie);
 
     const me = await request(createApp(db)).get('/api/me').set('Cookie', cookie);
-    expect(expectSuccess(me)).toEqual({ is_admin: false });
+    expect(expectSuccess(me)).toEqual({ role: null, user_id: null });
   });
 });
