@@ -7,7 +7,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['frontend/src/**/*.{ts,tsx}'],
       exclude: ['frontend/src/main.tsx'],
-      reporter: ['text', 'html'],
+      reporter: [['text', { skipFull: false, maxCols: 120 }], 'html'],
       reportsDirectory: 'coverage',
     },
     // two separate test groups, each with its own settings

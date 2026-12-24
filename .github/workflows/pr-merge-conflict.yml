@@ -4,7 +4,9 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened]
   push:
-    branches: [master]
+    branches: [develop]
+  # Started by grade-pr.yml after an automatic merge, which does not fire `push`.
+  workflow_dispatch:
 
 permissions:
   pull-requests: write
@@ -44,7 +46,7 @@ jobs:
 
             // Collect the pull requests to inspect for this event.
             let targets = [];
-            if (context.eventName === 'push') {
+            if (context.eventName !== 'pull_request_target') {
               const { data: openPrs } = await github.rest.pulls.list({
                 ...common,
                 state: 'open',

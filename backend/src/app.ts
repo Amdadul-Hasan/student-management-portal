@@ -8,11 +8,19 @@ import { authenticate } from './middleware/auth';
 import login from './routes/auth/login';
 import logout from './routes/auth/logout';
 import me from './routes/auth/me';
+import listSemesters from './routes/semesters/list';
+import createSemester from './routes/semesters/create';
+import activateSemester from './routes/semesters/activate';
+import archiveSemester from './routes/semesters/archive';
 import listStudents from './routes/students/list';
 import bulkCreateStudents from './routes/students/bulk-create';
 import createStudent from './routes/students/create';
 import updateStudent from './routes/students/update';
 import removeStudent from './routes/students/remove';
+import listAssignments from './routes/assignments/list';
+import createAssignment from './routes/assignments/create';
+import updateAssignment from './routes/assignments/update';
+import removeAssignment from './routes/assignments/remove';
 import createSession from './routes/sessions/create';
 import closeSession from './routes/sessions/close';
 import listSessions from './routes/sessions/list';
@@ -26,6 +34,7 @@ import getExamDetail from './routes/exams/detail';
 import listExams from './routes/exams/list';
 import examSubmissions from './routes/exams/submissions';
 import exportSubmissions from './routes/exams/export';
+import examAnalysis from './routes/exams/analysis';
 import getPublicExam from './routes/exams/get-public';
 import startExam from './routes/exams/start';
 import submitExam from './routes/exams/submit';
@@ -113,11 +122,21 @@ export function createApp(db: DataSource): Express {
   app.use('/api', logout);
   app.use('/api', me);
 
+  app.use('/api', listSemesters);
+  app.use('/api', createSemester);
+  app.use('/api', activateSemester);
+  app.use('/api', archiveSemester);
+
   app.use('/api', listStudents);
   app.use('/api', bulkCreateStudents);
   app.use('/api', createStudent);
   app.use('/api', updateStudent);
   app.use('/api', removeStudent);
+
+  app.use('/api', listAssignments);
+  app.use('/api', createAssignment);
+  app.use('/api', updateAssignment);
+  app.use('/api', removeAssignment);
 
   app.use('/api', createSession);
   app.use('/api', closeSession);
@@ -135,6 +154,7 @@ export function createApp(db: DataSource): Express {
   app.use('/api', listExams);
   app.use('/api', examSubmissions);
   app.use('/api', exportSubmissions);
+  app.use('/api', examAnalysis);
   app.use('/api', getPublicExam);
   app.use('/api', startExam);
   app.use('/api', submitExam);
