@@ -1,37 +1,37 @@
-import { AttendanceEntity } from './attendance';
-import { ExamEntity } from './exams';
-import { ExamSubmissionEntity } from './exam_submissions';
-import { SectionEntity } from './sections';
-import { SessionEntity } from './sessions';
-import { StudentEntity } from './students';
-import { SemesterEntity } from './semesters';
-import { LabEntity } from './labs';
-import { MaterialEntity } from './materials';
-import { UserEntity } from './users';
-import { CheckpointEntity } from './checkpoints';
-import { RubricItemEntity } from './rubric_items';
-import { CheckpointMarkEntity } from './checkpoint_marks';
-import { CheckpointCommentEntity } from './checkpoint_comments';
 import { AssignmentEntity } from './assignments';
 import { AssignmentSubmissionEntity } from './assignment_submissions';
+import { AttendanceEntity } from './attendance';
+import { CheckpointCommentEntity } from './checkpoint_comments';
+import { CheckpointEntity } from './checkpoints';
+import { CheckpointMarkEntity } from './checkpoint_marks';
+import { ExamEntity } from './exams';
+import { ExamSubmissionEntity } from './exam_submissions';
+import { LabEntity } from './labs';
+import { MaterialEntity } from './materials';
+import { RubricItemEntity } from './rubric_items';
+import { SectionEntity } from './sections';
+import { SemesterEntity } from './semesters';
+import { SessionEntity } from './sessions';
+import { StudentEntity } from './students';
+import { UserEntity } from './users';
 
 export {
   AssignmentEntity,
+  AssignmentSubmissionEntity,
   AttendanceEntity,
+  CheckpointCommentEntity,
+  CheckpointEntity,
+  CheckpointMarkEntity,
   ExamEntity,
   ExamSubmissionEntity,
-  SectionEntity,
-  SessionEntity,
-  StudentEntity,
-  SemesterEntity,
   LabEntity,
   MaterialEntity,
-  UserEntity,
-  CheckpointEntity,
   RubricItemEntity,
-  CheckpointMarkEntity,
-  CheckpointCommentEntity,
-  AssignmentSubmissionEntity,
+  SectionEntity,
+  SemesterEntity,
+  SessionEntity,
+  StudentEntity,
+  UserEntity,
 };
 
 export const entities = [

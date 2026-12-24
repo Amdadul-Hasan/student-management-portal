@@ -1,18 +1,27 @@
 import { expect, test } from '@playwright/test';
 import {
-  closeActiveSessions, createExam, markAttendance, seedStudent, selectOption, startSession, submitExam,
+  closeActiveSessions, createExam, seedStudent, selectOption, startSession, studentPage, submitExam,
 } from './helpers';
 
 // Section C2 with rolls 4001/4002 is only used here, so session counts are exact.
 // Exam totals are global (all exams in the DB), so the possible score is matched loosely.
-test('dashboard shows attendance percentage and exam score per student', async ({ page, request }) => {
+test('dashboard shows attendance percentage and exam score per student', async ({ page, request, browser, baseURL }) => {
   await closeActiveSessions(request);
   await seedStudent(request, '4001', 'Dash Dana', 'C2');
   await seedStudent(request, '4002', 'Dash Drew', 'C2');
 
   // Two sessions: Dana attends the first only. Drew never attends.
   const first = await startSession(request, 'C2');
-  await markAttendance(request, '4001');
+  const danaContext = await studentPage(browser, baseURL, '4001');
+
+  try {
+    await danaContext.goto('/attendance');
+    await danaContext.getByRole('button', { name: 'Mark present' }).click();
+    await expect(danaContext.getByText('Attendance marked for roll 4001')).toBeVisible();
+  } finally {
+    await danaContext.context().close();
+  }
+
   await request.patch(`/api/sessions/${first.id}/close`);
   const second = await startSession(request, 'C2');
   await request.patch(`/api/sessions/${second.id}/close`);

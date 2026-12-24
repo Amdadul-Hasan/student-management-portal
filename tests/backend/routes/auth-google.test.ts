@@ -253,6 +253,7 @@ describe('GET /api/auth/google/callback', () => {
     expect(expectSuccess(await agent.get('/api/me'))).toEqual({
       role: 'student',
       user_id: users[0].id,
+      student: null,
     });
 
     const allLogs = JSON.stringify([...logSpy.mock.calls, ...errSpy.mock.calls]);
@@ -301,6 +302,7 @@ describe('GET /api/auth/google/callback', () => {
     expect(expectSuccess(await secondAgent.get('/api/me'))).toEqual({
       role: 'student',
       user_id: created.id,
+      student: null,
     });
   });
 

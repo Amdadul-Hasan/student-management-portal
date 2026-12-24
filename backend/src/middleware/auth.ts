@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { createReply } from 'portal-shared';
+import { UserEntity } from '../schemas';
 
-// App-wide, mounted right after the session middleware: req.user is always defined.
 export const authenticate: RequestHandler = (req, _res, next) => {
   const role = req.session?.role;
   const userId = req.session?.user_id;
@@ -10,7 +10,6 @@ export const authenticate: RequestHandler = (req, _res, next) => {
     role: role === 'admin' || role === 'student' ? role : null,
     user_id: typeof userId === 'number' ? userId : null,
   };
-
   next();
 };
 
