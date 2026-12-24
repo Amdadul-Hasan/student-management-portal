@@ -7,6 +7,7 @@ import type {
   BulkCreateStudentsResult,
   CreateExamResult,
   CreateSessionResult,
+  DashboardData,
   DashboardRow,
   DeleteAssignmentResult,
   DeleteStudentResult,
