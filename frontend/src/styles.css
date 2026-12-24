@@ -162,6 +162,7 @@ code {
   background: var(--surface);
 }
 .centered-card h1 { font-size: clamp(36px, 9vw, 48px); }
+.centered-card .error { margin-top: 16px; }
 
 /* Forms */
 input,
@@ -295,6 +296,16 @@ input[type='radio']:focus-visible { outline: 2px solid var(--accent); outline-of
   color: var(--ink);
 }
 .btn-ghost:hover { background: var(--page); }
+.oauth-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
 .btn-dark { background: var(--inv); color: var(--inv-ink); }
 .btn-dark:hover { background: var(--inv-hover); }
 
@@ -328,6 +339,7 @@ th {
 td { padding: 16px 12px; border-top: 1px solid var(--hair); text-align: left; }
 td.actions { text-align: right; white-space: nowrap; }
 td.actions button + button { margin-left: 8px; }
+.semesters button:disabled { opacity: 0.5; cursor: not-allowed; }
 tbody tr:hover { background: var(--page); }
 
 /* Row lists */
@@ -470,3 +482,35 @@ tbody tr:hover { background: var(--page); }
 .exam-correct-option { display: inline-flex; align-items: center; margin: 0 12px 8px 0; }
 .exam-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .exam-form-fields :disabled { opacity: 0.6; cursor: not-allowed; }
+
+.assignment-name { overflow-wrap: anywhere; }
+.assignment-modal {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.assignment-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.assignment-fields .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.assignment-fields .field-label,
+.assignment-markdown .field-label { display: block; margin-bottom: 6px; color: var(--inv-mute); font-size: 14px; }
+.assignment-fields input { margin: 0; }
+.assignment-title { grid-column: 1 / -1; }
+.assignment-check { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-bottom: 12px; align-self: end; font-weight: 500; cursor: pointer; }
+.assignment-check input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+.assignment-markdown { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 12px; }
+.assignment-markdown textarea { min-height: 220px; margin: 0; }
+.markdown-preview { min-height: 220px; max-height: 420px; overflow: auto; padding: 14px 16px; border: 1px solid var(--modal-line); background: var(--modal-field); color: var(--inv-ink); overflow-wrap: anywhere; }
+.markdown-preview > :first-child { margin-top: 0; }
+.markdown-preview > :last-child { margin-bottom: 0; }
+.markdown-preview h1 { margin: 0 0 12px; font-size: 28px; line-height: 1.15; }
+.markdown-preview h2 { margin: 0 0 10px; font-size: 22px; }
+.markdown-preview h3 { margin: 0 0 8px; font-size: 18px; }
+.markdown-preview code { background: var(--modal-hover); color: var(--inv-ink); }
+.markdown-preview pre { overflow-x: auto; padding: 12px; background: var(--modal-hover); }
+.markdown-preview pre code { padding: 0; background: none; }
+.markdown-preview img { max-width: 100%; }
+@media (max-width: 700px) {
+  .assignment-fields,
+  .assignment-markdown { grid-template-columns: 1fr; }
+}
+.row-flagged td { background: var(--alt); }

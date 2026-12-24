@@ -34,16 +34,29 @@ test('dashboard shows attendance percentage and exam score per student', async (
   await page.goto('/dashboard');
   await selectOption(page, 'Section filter', 'C2');
 
-  const danaRow = page.getByRole('row', { name: /^4001\b/ });
-  await expect(danaRow).toContainText('Dash Dana');
-  await expect(danaRow).toContainText('C2');
-  await expect(danaRow).toContainText('50% (1/2)');
-  await expect(danaRow).toContainText(/\b4 \/ \d+/);
+  const overview = page.getByRole('table', { name: 'Student overview' });
+  const dana = overview.getByRole('row', { name: /^4001\b/ });
+  await expect(dana).toContainText('Dash Dana');
+  await expect(dana).toContainText('C2');
+  await expect(dana).toContainText('50% (1/2)');
+  await expect(dana).toContainText(/\b4 \/ \d+/);
 
-  const drew = page.getByRole('row', { name: /^4002\b/ });
+  const drew = overview.getByRole('row', { name: /^4002\b/ });
   await expect(drew).toContainText('0% (0/2)');
   await expect(drew).toContainText(/\b0 \/ \d+/);
 
   // Other sections are filtered out.
   await expect(page.getByRole('row', { name: /^1101\b/ })).toHaveCount(0);
+
+  const alerts = page.getByRole('region', { name: 'Low attendance alerts' });
+  const alertRows = alerts.getByRole('row');
+  await expect(alertRows).toHaveCount(3);
+  await expect(alertRows.nth(1)).toHaveText('4002Dash DrewC20%');
+  await expect(alertRows.nth(2)).toHaveText('4001Dash DanaC250%');
+  await page.screenshot({ path: 'test-results/att-04-dashboard.png', fullPage: true });
+
+  // All other sections currently have no closed sessions (this spec runs before sessions specs).
+  await selectOption(page, 'Section filter', 'C1');
+  await expect(alerts.getByText('No students are below 70%.', { exact: true })).toBeVisible();
+  await expect(alerts.getByRole('table')).toHaveCount(0);
 });

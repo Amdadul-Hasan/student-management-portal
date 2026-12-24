@@ -1,5 +1,7 @@
+import path from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { publicPage, seedStudent } from './helpers';
+import { publicPage, seedStudent, selectOption } from './helpers';
 
 // Section C1 with rolls 3001-3003 is only used here.
 const QUESTIONS = [
@@ -142,6 +144,83 @@ test.describe.serial('exam flow', () => {
     await expect(row2).toContainText('Quiz Quincy');
     await expect(row2).toContainText('3 marks');
   });
+});
+
+test('EXAM-04: multiple-answer builder and exam browser evidence', async ({ page, request, browser, baseURL }) => {
+  const screenshotDir = path.join(__dirname, 'screenshots');
+  await mkdir(screenshotDir, { recursive: true });
+  await seedStudent(request, '3005', 'Multiple Answer Exact', 'C1');
+  await seedStudent(request, '3006', 'Multiple Answer Partial', 'C1');
+
+  await page.goto('/exams');
+  await page.getByPlaceholder('Exam title').fill('E2E Select All Exam');
+  await page.getByLabel('Opens at').fill(localInput(-1));
+  await page.getByLabel('Closes at').fill(localInput(60));
+
+  const question = page.getByRole('group', { name: 'Question 1', exact: true });
+  await selectOption(question, 'Question 1 type', 'Select all that apply');
+  await question.getByLabel('Question 1 text').fill('Which values are primary colours?');
+  await question.getByLabel('Question 1 option 1', { exact: true }).fill('Red');
+  await question.getByLabel('Question 1 option 2', { exact: true }).fill('Green');
+  await question.getByRole('button', { name: 'Add option' }).click();
+  await question.getByLabel('Question 1 option 3', { exact: true }).fill('Blue');
+  await question.getByRole('checkbox', { name: 'Correct option 1' }).check();
+  await question.getByRole('checkbox', { name: 'Correct option 3' }).check();
+  await question.getByLabel('Question 1 marks').fill('4');
+  await page.screenshot({
+    path: path.join(screenshotDir, 'exam-multiple-builder.png'),
+    fullPage: true,
+  });
+
+  await page.getByRole('button', { name: 'Create Exam' }).click();
+  const item = page.getByRole('listitem').filter({ hasText: 'E2E Select All Exam' });
+  await expect(item).toBeVisible();
+  const link = await item.locator('code').innerText();
+  expect(link).toMatch(/^\/exam\/[\w-]+$/);
+
+  const exactStudent = await publicPage(browser, baseURL);
+  try {
+    await exactStudent.goto(link);
+    await exactStudent.getByPlaceholder('Roll number').fill('3005');
+    await exactStudent.getByRole('button', { name: 'Start' }).click();
+    await expect(exactStudent.getByText('Select all that apply')).toBeVisible();
+
+    await exactStudent.getByRole('checkbox', { name: 'Red', exact: true }).check();
+    await exactStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-partial-selection.png'),
+      fullPage: true,
+    });
+
+    await exactStudent.getByRole('checkbox', { name: 'Blue', exact: true }).check();
+    await exactStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-exact-selection.png'),
+      fullPage: true,
+    });
+    await exactStudent.getByRole('button', { name: 'Submit Exam' }).click();
+    await expect(exactStudent.getByText('Your score: 4 / 4')).toBeVisible();
+    await exactStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-exact-score.png'),
+      fullPage: true,
+    });
+  } finally {
+    await exactStudent.context().close();
+  }
+
+  const partialStudent = await publicPage(browser, baseURL);
+  try {
+    await partialStudent.goto(link);
+    await partialStudent.getByPlaceholder('Roll number').fill('3006');
+    await partialStudent.getByRole('button', { name: 'Start' }).click();
+    await partialStudent.getByRole('checkbox', { name: 'Red', exact: true }).check();
+    await partialStudent.getByRole('button', { name: 'Submit Exam' }).click();
+    await expect(partialStudent.getByText('Your score: 0 / 4')).toBeVisible();
+    await partialStudent.screenshot({
+      path: path.join(screenshotDir, 'exam-multiple-all-or-nothing-score.png'),
+      fullPage: true,
+    });
+  } finally {
+    await partialStudent.context().close();
+  }
 });
 
 test('EXAM-01: edit a future exam, preserve its link, then lock its grading fields once opened', async ({ page, request, browser, baseURL }) => {

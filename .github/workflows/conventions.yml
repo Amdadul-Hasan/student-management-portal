@@ -7,6 +7,8 @@ on:
 
 jobs:
   check:
+    # Release pull requests (develop into master) do not follow the student naming rules.
+    if: github.base_ref != 'master'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,6 +1,8 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { StudentEntity } from './students';
 
 @Entity('users')
+@Unique(['student_id'])
 export class UserEntity {
   @PrimaryGeneratedColumn({ type: 'integer' })
   id!: number;
@@ -14,6 +16,16 @@ export class UserEntity {
   @Column({ type: 'text' })
   name!: string;
 
-  @Column({ type: 'integer', nullable: true, unique: true })
+  @Column({ type: 'simple-enum', enum: ['admin', 'student'], default: 'student' })
+  role!: 'admin' | 'student';
+
+  @Column({ type: 'integer', nullable: true })
   student_id!: number | null;
+
+  @Column({ type: 'text', default: () => 'CURRENT_TIMESTAMP' })
+  created_at!: string;
+
+  @ManyToOne(() => StudentEntity, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'student_id' })
+  student?: StudentEntity | null;
 }

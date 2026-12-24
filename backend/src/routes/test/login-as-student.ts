@@ -32,6 +32,7 @@ router.post('/test/login-as-student', async (req, res) => {
       google_sub: googleSub,
       email: student ? `student-${student.roll_number}@example.com` : 'unlinked-student@example.com',
       name: student?.name ?? 'Unlinked Test Student',
+      role: 'student',
       student_id: student?.id ?? null,
     });
     await users.save(user);

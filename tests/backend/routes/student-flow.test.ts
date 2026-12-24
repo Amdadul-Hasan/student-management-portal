@@ -21,8 +21,9 @@ describe('POST /api/test/login-as-student', () => {
     const agent = await studentAgent('5001');
 
     expect(expectSuccess(await agent.get('/api/me'))).toEqual({
-      is_admin: false,
       role: 'student',
+      user_id: expect.any(Number),
+      student_id: expect.any(Number),
       student: { roll_number: '5001', name: 'Flow First', section: 'A2' },
     });
 
@@ -34,8 +35,8 @@ describe('POST /api/test/login-as-student', () => {
     const agent = await studentAgent();
 
     expect(expectSuccess(await agent.get('/api/me'))).toEqual({
-      is_admin: false,
       role: 'student',
+      user_id: expect.any(Number),
       student: null,
     });
     expectFailure(await agent.post('/api/attendance/mark'), 403, 'Student account is not linked');
@@ -52,10 +53,16 @@ describe('POST /api/test/login-as-student', () => {
   it('does not register the test sign-in route outside test mode', async () => {
     const previousNodeEnv = process.env.NODE_ENV;
     const previousSessionSecret = process.env.SESSION_SECRET;
+    const previousGoogleClientId = process.env.GOOGLE_CLIENT_ID;
+    const previousGoogleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const previousGoogleRedirectUri = process.env.GOOGLE_REDIRECT_URI;
 
     try {
       process.env.NODE_ENV = 'production';
       process.env.SESSION_SECRET = 'test-secret-long-enough';
+      process.env.GOOGLE_CLIENT_ID = 'test-client';
+      process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
+      process.env.GOOGLE_REDIRECT_URI = 'http://127.0.0.1/auth/google/callback';
       expectFailure(
         await request(createApp(t.db)).post('/api/test/login-as-student').send({}),
         404,
@@ -67,6 +74,15 @@ describe('POST /api/test/login-as-student', () => {
 
       if (previousSessionSecret === undefined) delete process.env.SESSION_SECRET;
       else process.env.SESSION_SECRET = previousSessionSecret;
+
+      if (previousGoogleClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+      else process.env.GOOGLE_CLIENT_ID = previousGoogleClientId;
+
+      if (previousGoogleClientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+      else process.env.GOOGLE_CLIENT_SECRET = previousGoogleClientSecret;
+
+      if (previousGoogleRedirectUri === undefined) delete process.env.GOOGLE_REDIRECT_URI;
+      else process.env.GOOGLE_REDIRECT_URI = previousGoogleRedirectUri;
     }
   });
 });

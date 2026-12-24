@@ -52,6 +52,30 @@ describe('gradeSubmission', () => {
   });
 });
 
+describe('multiple-answer grading', () => {
+  const multiple: Question[] = [
+    { type: 'multiple', question: 'Choose both', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+  ];
+
+  it('awards full marks for an exact set regardless of order or duplicates', () => {
+    expect(gradeSubmission(multiple, [[2, 0]])).toEqual({ score: 4, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[0, 2, 0]])).toEqual({ score: 4, maxScore: 4 });
+  });
+
+  it('awards no marks for missing an answer, one extra, or none selected', () => {
+    expect(gradeSubmission(multiple, [[0]])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[0, 1, 2]])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [null])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[]])).toEqual({ score: 0, maxScore: 4 });
+  });
+
+  it('awards no marks for wrong submitted shapes', () => {
+    expect(gradeSubmission(multiple, [0])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [['0', 2]])).toEqual({ score: 0, maxScore: 4 });
+    expect(gradeSubmission(multiple, [[0.5, 2]])).toEqual({ score: 0, maxScore: 4 });
+  });
+});
+
 describe('attendanceMarks', () => {
   it('gives full marks inside the 30 minute buffer, edge included', () => {
     expect(attendanceMarks(10, 0)).toBe(10);

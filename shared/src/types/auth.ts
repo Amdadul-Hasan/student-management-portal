@@ -1,9 +1,10 @@
 import type { Section } from '../util/sections';
 
+export type Role = 'admin' | 'student';
+
 export interface AuthUser {
-  is_admin: boolean;
-  role?: 'student';
-  user_id?: number;
+  role: Role | null;
+  user_id: number | null;
   student_id?: number;
   student?: {
     roll_number: string;
@@ -17,5 +18,4 @@ export interface LoginInput {
   password: string;
 }
 
-// GET /api/me
 export type MeResponse = AuthUser;

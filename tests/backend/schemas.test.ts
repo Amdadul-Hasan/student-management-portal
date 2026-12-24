@@ -3,7 +3,8 @@ import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import type { Section } from 'portal-shared';
 import { createDb, migrations } from '../../backend/src/db';
-import { entities, ExamEntity, SessionEntity, StudentEntity } from '../../backend/src/schemas';
+import { AddSections1797701422193 } from '../../backend/src/migrations/1797701422193-AddSections';
+import { AssignmentEntity, entities, ExamEntity, SectionEntity, SemesterEntity, SessionEntity, StudentEntity } from '../../backend/src/schemas';
 import { insertRow } from './helpers';
 
 let db: DataSource;
@@ -14,12 +15,70 @@ afterEach(async () => {
   await db.destroy();
 });
 
+const firstSemesterId = async (): Promise<number> => {
+  const rows: { id: number }[] = await db.query('SELECT id FROM semesters ORDER BY id LIMIT 1');
+  return rows[0].id;
+};
+
 describe('migrations', () => {
   it('is idempotent and keeps existing rows', async () => {
     await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
     await db.runMigrations();
     await db.runMigrations();
     expect(await db.getRepository(StudentEntity).count()).toBe(1);
+  });
+
+  it('creates six sections for the TERM-01 semester', async () => {
+    const semesterId = await firstSemesterId();
+    const sections = await db.getRepository(SectionEntity).findBy({ semester_id: semesterId });
+    expect(sections).toHaveLength(6);
+    expect(sections.map((s) => s.name).sort()).toEqual(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
+    expect(await db.getRepository(SemesterEntity).count()).toBe(1);
+  });
+
+  it('rejects a duplicate section name in one semester but allows it in another', async () => {
+    const semesterId = await firstSemesterId();
+    await expect(insertRow(db, SectionEntity, { semester_id: semesterId, name: 'A1' })).rejects.toThrow(/UNIQUE/);
+
+    const secondId = await insertRow(db, SemesterEntity, { term: 'Spring', year: 2100 });
+    const id = await insertRow(db, SectionEntity, { semester_id: secondId, name: 'A1' });
+    expect(id).toBeGreaterThan(0);
+  });
+
+  it('migration down() then up() works and keeps existing students and sessions', async () => {
+    await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
+    await insertRow(db, SessionEntity, { section: 'A1', max_marks: 10 });
+
+    const runner = db.createQueryRunner();
+    try {
+      const migration = new AddSections1797701422193();
+      await migration.down(runner);
+      expect(await runner.hasTable('sections')).toBe(false);
+
+      await migration.up(runner);
+      expect(await runner.hasTable('sections')).toBe(true);
+      expect(await db.getRepository(SectionEntity).count()).toBe(6);
+      expect(await db.getRepository(StudentEntity).count()).toBe(1);
+      expect(await db.getRepository(SessionEntity).count()).toBe(1);
+    } finally {
+      await runner.release();
+    }
+  });
+
+  it('migration up() fails loudly when no semester exists', async () => {
+    const runner = db.createQueryRunner();
+    try {
+      const migration = new AddSections1797701422193();
+      await migration.down(runner);
+      await db.query('DELETE FROM "semesters"');
+
+      await expect(migration.up(runner)).rejects.toThrow(/no semester found/);
+      expect(await runner.hasTable('sections')).toBe(true);
+      const rows: { count: number }[] = await db.query('SELECT COUNT(*) AS count FROM "sections"');
+      expect(rows[0].count).toBe(0);
+    } finally {
+      await runner.release();
+    }
   });
 
   it('runs on a database created by the old knex schema code and adds the email column', async () => {
@@ -94,5 +153,28 @@ describe('migrations', () => {
     const session = await db.getRepository(SessionEntity).findOneByOrFail({ id: sessionId });
     expect(session.started_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     expect(session.closed_at).toBeNull();
+  });
+
+  describe('assignments', () => {
+    const semesterId = () => insertRow(db, SemesterEntity, { term: 'Spring', year: 2100 });
+    const values = (semester_id: number) => ({ semester_id, title: 'HW1', due_at: '2100-01-01T00:00:00Z', max_marks: 10 });
+
+    it('fills defaults', async () => {
+      const id = await insertRow(db, AssignmentEntity, values(await semesterId()));
+      const row = await db.getRepository(AssignmentEntity).findOneByOrFail({ id });
+      expect(row.description).toBe('');
+      expect(row.is_team).toBe(false);
+      expect(row.submission_type).toBe('link');
+      expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    });
+
+    it('rejects an invalid submission_type', async () => {
+      const bad = { ...values(await semesterId()), submission_type: 'email' as 'link' };
+      await expect(insertRow(db, AssignmentEntity, bad)).rejects.toThrow(/CHECK/);
+    });
+
+    it('rejects an unknown semester_id', async () => {
+      await expect(insertRow(db, AssignmentEntity, values(999))).rejects.toThrow(/FOREIGN KEY/);
+    });
   });
 });

@@ -24,7 +24,9 @@ export default function Nav({ student = false }: { student?: boolean }) {
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/sessions">Sessions</NavLink>
           <NavLink to="/students">Students</NavLink>
+          <NavLink to="/semesters">Semesters</NavLink>
           <NavLink to="/exams">Exams</NavLink>
+          <NavLink to="/assignments">Assignments</NavLink>
         </>
       )}
       <button className="theme-toggle" onClick={toggleTheme}>{theme === 'light' ? 'Dark mode' : 'Light mode'}</button>

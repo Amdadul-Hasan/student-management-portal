@@ -1,4 +1,4 @@
-import type { AuthUser } from 'portal-shared';
+import type { AuthUser, Role } from 'portal-shared';
 
 declare global {
   namespace Express {
@@ -10,8 +10,8 @@ declare global {
 
 declare module 'express-session' {
   interface SessionData {
-    is_admin?: boolean;
-    role?: 'student';
+    role?: Role;
     user_id?: number;
+    oauth_state?: string;
   }
 }

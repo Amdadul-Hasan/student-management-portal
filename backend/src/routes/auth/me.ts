@@ -6,7 +6,7 @@ const router = Router();
 
 router.get('/me', async (req, res) => {
   if (req.user.role !== 'student' || typeof req.user.user_id !== 'number') {
-    return createReply(res, 200, { data: { is_admin: req.user.is_admin } });
+    return createReply(res, 200, { data: { role: req.user.role, user_id: req.user.user_id } });
   }
 
   const { db } = req.app.locals;
@@ -17,8 +17,9 @@ router.get('/me', async (req, res) => {
 
   return createReply(res, 200, {
     data: {
-      is_admin: false,
       role: 'student',
+      user_id: req.user.user_id,
+      student_id: student?.id,
       student: student
         ? { roll_number: student.roll_number, name: student.name, section: student.section }
         : null,

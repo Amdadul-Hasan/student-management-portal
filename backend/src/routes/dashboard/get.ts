@@ -1,6 +1,6 @@
 import Joi from 'joi';
 import { Router } from 'express';
-import { createReply, parseQuestions, type DashboardRow, type Section } from 'portal-shared';
+import { attendancePercent, LOW_ATTENDANCE_THRESHOLD, createReply, parseQuestions, type DashboardRow, type LowAttendanceRow, type Section } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
 import { AttendanceEntity, ExamEntity, ExamSubmissionEntity, SessionEntity, StudentEntity } from '../../schemas';
 
@@ -36,6 +36,42 @@ router.get('/dashboard', requireAdmin, async (req, res) => {
     .addSelect('COUNT(*)', 'c')
     .groupBy('a.student_id')
     .getRawMany();
+  // Alerts count only closed sessions; the main table retains its existing totals.
+  const closedSessionRows = await db.getRepository(SessionEntity)
+    .createQueryBuilder('s')
+    .select('s.section', 'section')
+    .addSelect('COUNT(*)', 'c')
+    .where('s.status = :status', { status: 'closed' })
+    .groupBy('s.section')
+    .getRawMany();
+  const closedPresentRows = await db.getRepository(AttendanceEntity)
+    .createQueryBuilder('a')
+    .innerJoin('a.session', 's')
+    .select('a.student_id', 'student_id')
+    .addSelect('COUNT(*)', 'c')
+    .where('s.status = :status', { status: 'closed' })
+    .groupBy('a.student_id')
+    .getRawMany();
+  const closedBySection = new Map(closedSessionRows.map((r) => [r.section, Number(r.c)]));
+  const closedByStudent = new Map(closedPresentRows.map((r) => [r.student_id, Number(r.c)]));
+  const lowAttendance: LowAttendanceRow[] = [];
+  for (const student of students) {
+    const percentage = attendancePercent(
+      closedBySection.get(student.section) ?? 0,
+      closedByStudent.get(student.id) ?? 0,
+    );
+    if (percentage !== null && percentage < LOW_ATTENDANCE_THRESHOLD) {
+      lowAttendance.push({
+        student_id: student.id,
+        roll_number: student.roll_number,
+        name: student.name,
+        section: student.section,
+        percentage,
+      });
+    }
+  }
+  lowAttendance.sort((a, b) => a.percentage - b.percentage || a.roll_number.localeCompare(b.roll_number));
+
   const scoreRows = await db.getRepository(ExamSubmissionEntity)
     .createQueryBuilder('es')
     .select('es.student_id', 'student_id')
@@ -69,7 +105,7 @@ router.get('/dashboard', requireAdmin, async (req, res) => {
     };
   });
 
-  return createReply(res, 200, { data });
+  return createReply(res, 200, { data: { rows: data, low_attendance: lowAttendance } });
 });
 
 export default router;

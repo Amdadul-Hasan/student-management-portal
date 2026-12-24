@@ -24,7 +24,7 @@ describe('POST /api/login', () => {
     expect(expectSuccess(loginRes)).toEqual({ ok: true });
     expect(loginRes.headers['set-cookie']).toBeDefined();
 
-    expect(expectSuccess(await agent.get('/api/me'))).toEqual({ is_admin: true });
+    expect(expectSuccess(await agent.get('/api/me'))).toEqual({ role: 'admin', user_id: null });
   });
 
   it('fails with a wrong password', async () => {
@@ -50,8 +50,8 @@ describe('POST /api/login', () => {
 });
 
 describe('GET /api/me', () => {
-  it('reports is_admin false without login', async () => {
-    expect(expectSuccess(await request(app).get('/api/me'))).toEqual({ is_admin: false });
+  it('reports a null role without login', async () => {
+    expect(expectSuccess(await request(app).get('/api/me'))).toEqual({ role: null, user_id: null });
   });
 });
 
@@ -60,7 +60,7 @@ describe('POST /api/logout', () => {
     const agent = request.agent(app);
     await agent.post('/api/login').send(ADMIN);
     expect(expectSuccess(await agent.post('/api/logout'))).toEqual({ ok: true });
-    expect(expectSuccess(await agent.get('/api/me'))).toEqual({ is_admin: false });
+    expect(expectSuccess(await agent.get('/api/me'))).toEqual({ role: null, user_id: null });
     expectFailure(await agent.get('/api/students'), 401, 'Not authenticated');
   });
 

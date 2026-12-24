@@ -2,25 +2,24 @@ import type { RequestHandler } from 'express';
 import { createReply } from 'portal-shared';
 import { UserEntity } from '../schemas';
 
-// App-wide, mounted right after the session middleware: req.user is always defined.
 export const authenticate: RequestHandler = (req, _res, next) => {
-  const isAdmin = Boolean(req.session?.is_admin);
+  const role = req.session?.role;
+  const userId = req.session?.user_id;
+
   req.user = {
-    is_admin: isAdmin,
-    ...(!isAdmin && req.session?.role === 'student' && typeof req.session.user_id === 'number'
-      ? { role: 'student', user_id: req.session.user_id }
-      : {}),
+    role: role === 'admin' || role === 'student' ? role : null,
+    user_id: typeof userId === 'number' ? userId : null,
   };
   next();
 };
 
 export const requireAdmin: RequestHandler = (req, res, next) => {
-  if (req.user.is_admin) return next();
+  if (req.user.role === 'admin') return next();
   createReply(res, 401, { error: 'Not authenticated' });
 };
 
 export const requireStudent: RequestHandler = async (req, res, next) => {
-  if (req.user.is_admin) {
+  if (req.user.role === 'admin') {
     return createReply(res, 403, { error: 'Student access required' });
   }
 
