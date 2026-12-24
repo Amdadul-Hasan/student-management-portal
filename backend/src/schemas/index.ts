@@ -1,4 +1,5 @@
 import { AssignmentEntity } from './assignments';
+import { AssignmentSubmissionEntity } from './assignment_submissions';
 import { AttendanceEntity } from './attendance';
 import { CheckpointCommentEntity } from './checkpoint_comments';
 import { CheckpointEntity } from './checkpoints';
@@ -16,6 +17,7 @@ import { UserEntity } from './users';
 
 export {
   AssignmentEntity,
+  AssignmentSubmissionEntity,
   AttendanceEntity,
   CheckpointCommentEntity,
   CheckpointEntity,
@@ -48,4 +50,5 @@ export const entities = [
   CheckpointMarkEntity,
   CheckpointCommentEntity,
   AssignmentEntity,
+  AssignmentSubmissionEntity,
 ];

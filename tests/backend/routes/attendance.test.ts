@@ -117,9 +117,9 @@ describe('POST /api/attendance/mark', () => {
   it('rejects anonymous, instructor, and unlinked accounts', async () => {
     await startSession();
     expectFailure(await request(t.app).post('/api/attendance/mark'), 401, 'Not authenticated');
-    expectFailure(await t.admin.post('/api/attendance/mark'), 403, 'Student access required');
+    expectFailure(await t.admin.post('/api/attendance/mark'), 403, 'Students only');
 
     const unlinked = await studentAgent();
-    expectFailure(await unlinked.post('/api/attendance/mark'), 403, 'Student account is not linked');
+    expectFailure(await unlinked.post('/api/attendance/mark'), 403, 'Link your roll number first');
   });
 });

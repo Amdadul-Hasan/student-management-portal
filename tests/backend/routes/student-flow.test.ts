@@ -39,7 +39,7 @@ describe('POST /api/test/login-as-student', () => {
       user_id: expect.any(Number),
       student: null,
     });
-    expectFailure(await agent.post('/api/attendance/mark'), 403, 'Student account is not linked');
+    expectFailure(await agent.post('/api/attendance/mark'), 403, 'Link your roll number first');
   });
 
   it('rejects a roll number that does not exist', async () => {
@@ -129,10 +129,10 @@ describe('GET /api/me/attendance', () => {
 
   it('rejects anonymous, instructor, and unlinked accounts', async () => {
     expectFailure(await request(t.app).get('/api/me/attendance'), 401, 'Not authenticated');
-    expectFailure(await t.admin.get('/api/me/attendance'), 403, 'Student access required');
+    expectFailure(await t.admin.get('/api/me/attendance'), 403, 'Students only');
 
     const unlinked = await studentAgent();
-    expectFailure(await unlinked.get('/api/me/attendance'), 403, 'Student account is not linked');
+    expectFailure(await unlinked.get('/api/me/attendance'), 403, 'Link your roll number first');
   });
 
   it('returns an empty result when the student has no closed sessions', async () => {

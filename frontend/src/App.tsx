@@ -16,6 +16,8 @@ import ExamSubmissionsPage from './pages/ExamSubmissionsPage';
 import AssignmentsPage from './pages/AssignmentsPage';
 import ExamAnalysisPage from './pages/ExamAnalysisPage';
 import Nav from './components/Nav';
+import StudentAssignmentsPage from './pages/StudentAssignmentsPage';
+import StudentAssignmentDetailPage from './pages/StudentAssignmentDetailPage';
 
 function ProtectedRoute({ role, children }: { role: Role | null | undefined; children: ReactNode }) {
   if (role === undefined) return <p>Loading...</p>;
@@ -52,6 +54,8 @@ export default function App() {
               ? <><Nav student /><OnboardingPage /></>
               : <Navigate to={me?.role === 'admin' ? '/dashboard' : '/login'} replace />}
         />
+        <Route path="/me/assignments" element={<><Nav /><StudentAssignmentsPage /></>} />
+        <Route path="/me/assignments/:id" element={<><Nav /><StudentAssignmentDetailPage /></>} />
         <Route path="/exam/:token" element={<ExamPage />} />
         <Route path="/login" element={<LoginPage onLogin={() => api.me().then(setMe)} />} />
         <Route path="/dashboard" element={<ProtectedRoute role={role}><Nav /><DashboardPage /></ProtectedRoute>} />

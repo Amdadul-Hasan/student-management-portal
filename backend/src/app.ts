@@ -45,6 +45,8 @@ import startExam from './routes/exams/start';
 import submitExam from './routes/exams/submit';
 import getDashboard from './routes/dashboard/get';
 import { SqliteSessionStore } from './util/session-store';
+import submitAssignment from './routes/assignments/submit';
+import meAssignments from './routes/assignments/me';
 
 const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
 const hasFrontendBuild = fs.existsSync(FRONTEND_DIST);
@@ -165,6 +167,9 @@ export function createApp(db: DataSource): Express {
   app.use('/api', getPublicExam);
   app.use('/api', startExam);
   app.use('/api', submitExam);
+
+  app.use('/api', submitAssignment);
+  app.use('/api', meAssignments);
   app.use('/api', getDashboard);
   app.use('/api', (_req, res) => createReply(res, 404, { error: 'Not found' }));
 
