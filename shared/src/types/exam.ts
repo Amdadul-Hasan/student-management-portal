@@ -27,6 +27,7 @@ export interface ExamRow {
   story: string | null;
   share_token: string;
   created_at: string;
+  semester_id: number;
 }
 
 // Exam with questions parsed.
@@ -71,6 +72,7 @@ export interface ExamListItem {
   ends_at: string | null;
   share_token: string;
   created_at: string;
+  semester_id: number;
   submission_count: number;
 }
 

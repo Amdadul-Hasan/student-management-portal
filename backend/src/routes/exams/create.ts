@@ -4,7 +4,10 @@ import { createReply, normalizeQuestions, type CreateExamResult } from 'portal-s
 import { requireAdmin } from '../../middleware/auth';
 import { ExamEntity } from '../../schemas';
 import { generateToken } from '../../util/token';
+import { getActiveSemester } from '../../util/semester';
 import { bodySchema } from './schema';
+
+
 
 // Readable link like /exam/quiz-1, so students can type it. Duplicate titles get -2, -3, ...
 // Titles with no latin letters or digits (e.g. Bangla only) fall back to a random token.
@@ -42,7 +45,9 @@ router.post('/exams', requireAdmin, async (req, res) => {
   // Blank stories are stored as null so clients only need to check for a truthy value.
   const story: string | null = req.body.story?.trim() ? req.body.story : null;
   const token = await uniqueSlug(db, title);
-  const result = await db.getRepository(ExamEntity).insert({ title, questions: JSON.stringify(questions), starts_at, ends_at, story, share_token: token });
+  const activeSemester = await getActiveSemester(db);
+  if (!activeSemester) return createReply(res, 409, { error: 'No active semester' });
+  const result = await db.getRepository(ExamEntity).insert({ title, questions: JSON.stringify(questions), starts_at, ends_at, story, share_token: token, semester_id: activeSemester.id });
   const id: number = result.identifiers[0].id;
   const data: CreateExamResult = { id, title, share_token: token };
 

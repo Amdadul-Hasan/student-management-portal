@@ -12,7 +12,7 @@ router.get('/exams/:id/detail', requireAdmin, async (req, res) => {
 
   if (!exam) return createReply(res, 404, { error: 'Exam not found' });
 
-  const data: Exam = { ...exam, questions: parseQuestions(exam.questions) };
+  const data: Exam = { ...exam, semester_id: exam.semester_id!, questions: parseQuestions(exam.questions) };
   return createReply(res, 200, { data });
 });
 
