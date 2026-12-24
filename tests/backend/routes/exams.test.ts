@@ -81,9 +81,15 @@ describe('POST /api/exams', () => {
     it('a blank question text', () => bad([{ question: '   ', options: ['A', 'B'], answer: 0, marks: 2 }], /question/));
     it('a missing question text', () => bad([{ options: ['A', 'B'], answer: 0, marks: 2 }], /question/));
     it('a non-object question', () => bad(['Q1'], /question|must be of type object/));
-    it('an invalid question type', () => bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
+    it('an invalid question type', () => bad([{ type: 'checkbox', question: 'Q1', options: ['A', 'B'], answers: [0], marks: 2 }], /type/));
     it('an empty question type', () => bad([{ type: '', question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
     it('a non-string question type', () => bad([{ type: 123, question: 'Q1', options: ['A', 'B'], answer: 0, marks: 2 }], /type/));
+    it('multiple answers must be non-empty unique valid indexes', () => {
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [], marks: 2 }], /answers/);
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [0, 0], marks: 2 }], /answers/);
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [2], marks: 2 }], /answers/);
+      bad([{ type: 'multiple', question: 'Q1', options: ['A', 'B'], answers: [0.5], marks: 2 }], /answers/);
+    });
   });
 
   it('rejects a missing title or missing questions', async () => {
@@ -105,6 +111,22 @@ describe('POST /api/exams', () => {
     const exam = await createExam(typed);
     const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
     expect(JSON.parse(stored.questions)).toEqual(typed);
+  });
+
+  it('creates a multiple-answer question and hides both answer fields publicly', async () => {
+    const exam = await createExam([
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ]);
+    const stored = await t.db.getRepository(ExamEntity).findOneByOrFail({ id: exam.id });
+    expect(JSON.parse(stored.questions)).toEqual([
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ]);
+
+    const publicData = expectSuccess(await request(t.app).get(`/api/exams/${exam.share_token}`));
+    expect(publicData.questions).toEqual([
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], marks: 4 },
+    ]);
+    expect(JSON.stringify(publicData)).not.toContain('answers');
   });
 });
 
@@ -264,6 +286,27 @@ describe('POST /api/exams/:token/submit (public)', () => {
     const exam = await createExam();
     const data = expectSuccess(await submit(exam.share_token, { roll_number: roll, answers: [0, null] }));
     expect(data).toEqual({ score: 2, max_score: 5 });
+  });
+
+  it('grades multiple-answer submissions all-or-nothing', async () => {
+    const questions = [
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ];
+
+    const exactRoll = nextRoll();
+    await insertStudent(t.db, exactRoll);
+    const exactExam = await createExam(questions);
+    expect(expectSuccess(await submit(exactExam.share_token, { roll_number: exactRoll, answers: [[2, 0]] }))).toEqual({ score: 4, max_score: 4 });
+
+    const missingRoll = nextRoll();
+    await insertStudent(t.db, missingRoll);
+    const missingExam = await createExam(questions, 'Missing Quiz');
+    expect(expectSuccess(await submit(missingExam.share_token, { roll_number: missingRoll, answers: [[0]] }))).toEqual({ score: 0, max_score: 4 });
+
+    const wrongShapeRoll = nextRoll();
+    await insertStudent(t.db, wrongShapeRoll);
+    const wrongShapeExam = await createExam(questions, 'Wrong Shape Quiz');
+    expect(expectSuccess(await submit(wrongShapeExam.share_token, { roll_number: wrongShapeRoll, answers: [0] }))).toEqual({ score: 0, max_score: 4 });
   });
 
   it('accepts a submission with no answers and scores zero', async () => {
@@ -554,6 +597,42 @@ describe('EXAM-02: fix answers and marks after start with regrading', () => {
     };
     return { exam, body };
   };
+
+  it('edits a multiple-answer key and regrades exact and partial submissions', async () => {
+    const questions = [
+      { type: 'multiple', question: 'Choose two', options: ['A', 'B', 'C'], answers: [0, 2], marks: 4 },
+    ];
+    const body = { title: 'Multiple regrade exam', questions, ...openWindow(), story: null };
+    const exam = expectSuccess(await t.admin.post('/api/exams').send(body), 201) as {
+      id: number;
+      title: string;
+      share_token: string;
+    };
+    const [r1, r2] = [nextRoll(), nextRoll()];
+    await insertStudent(t.db, r1);
+    await insertStudent(t.db, r2);
+
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r1, answers: [[0, 2]] }))).toEqual({ score: 4, max_score: 4 });
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r2, answers: [[0]] }))).toEqual({ score: 0, max_score: 4 });
+
+    const changed = [{
+      type: 'multiple',
+      question: 'Choose two',
+      options: ['A', 'B', 'C'],
+      answers: [1, 2],
+      marks: 4,
+    }];
+    const res = expectSuccess(await update(exam.id, { ...body, questions: changed }));
+    expect(res.regraded).toBe(2);
+
+    const rows = expectSuccess(await t.admin.get(`/api/exams/${exam.id}/submissions`)) as { roll_number: string; score: number }[];
+    expect(rows.find((row) => row.roll_number === r1)?.score).toBe(0);
+    expect(rows.find((row) => row.roll_number === r2)?.score).toBe(0);
+
+    const r3 = nextRoll();
+    await insertStudent(t.db, r3);
+    expect(expectSuccess(await submit(exam.share_token, { roll_number: r3, answers: [[2, 1]] }))).toEqual({ score: 4, max_score: 4 });
+  });
 
   it('regrades all existing submissions from stored answers when a correct answer changes', async () => {
     const { exam, body } = await createOpen();

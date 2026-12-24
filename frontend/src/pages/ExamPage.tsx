@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import Markdown from 'react-markdown';
-import type { ExamPublic, SubmitExamResult } from 'portal-shared';
+import type { ExamPublic, PublicQuestion, SubmittedAnswer, SubmitExamResult } from 'portal-shared';
 import { api } from '../api';
 import { fmtDuration } from '../components/SessionStats';
 import { fmtDateTime } from './ExamsPage';
@@ -10,16 +10,32 @@ import { fmtDateTime } from './ExamsPage';
 // so a refresh or a failed request doesn't lose them.
 const storageKey = (token: string, roll: string) => `exam-answers:${token}:${roll}`;
 
-function loadAnswers(key: string, count: number): (number | null)[] {
+function loadAnswers(key: string, questions: PublicQuestion[]): SubmittedAnswer[] {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
 
-    if (Array.isArray(saved) && saved.length === count) return saved;
+    if (Array.isArray(saved) && saved.length === questions.length) {
+      return saved.map((value, index) => {
+        const question = questions[index];
+
+        if (question.type === 'single') {
+          return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < question.options.length
+            ? value
+            : null;
+        }
+
+        if (Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isInteger(item) && item >= 0 && item < question.options.length)) {
+          return [...new Set(value)].sort((a, b) => a - b);
+        }
+
+        return null;
+      });
+    }
   } catch {
     // corrupt entry: start fresh
   }
 
-  return new Array(count).fill(null);
+  return new Array(questions.length).fill(null);
 }
 
 export default function ExamPage() {
@@ -27,7 +43,7 @@ export default function ExamPage() {
   const [exam, setExam] = useState<ExamPublic | null>(null);
   const [roll, setRoll] = useState('');
   const [started, setStarted] = useState(false);
-  const [answers, setAnswers] = useState<(number | null)[]>([]);
+  const [answers, setAnswers] = useState<SubmittedAnswer[]>([]);
   const [result, setResult] = useState<SubmitExamResult | null>(null);
   const [error, setError] = useState('');
   // Local Date.now() values. The deadline comes from the server's remaining_seconds, so a wrong student clock doesn't matter.
@@ -77,7 +93,7 @@ export default function ExamPage() {
       setStartedAt(t);
       setNow(t);
       setDeadline(remaining_seconds === null ? null : t + remaining_seconds * 1000);
-      setAnswers(loadAnswers(storageKey(token!, roll), openExam.questions.length));
+      setAnswers(loadAnswers(storageKey(token!, roll), openExam.questions));
       setStarted(true);
     } catch (err) {
       setError((err as Error).message);
@@ -137,15 +153,33 @@ export default function ExamPage() {
       {exam.questions.map((q, qi) => (
         <div key={qi} className="question">
           <p>{qi + 1}. {q.question} ({q.marks} marks)</p>
+          {q.type === 'multiple' && <p>Select all that apply</p>}
           {q.options.map((opt, oi) => (
             <label key={oi} className="option">
-              <input
-                type="radio"
-                name={`q${qi}`}
-                checked={answers[qi] === oi}
-                disabled={timeUp}
-                onChange={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
-              />
+              {q.type === 'single' ? (
+                <input
+                  type="radio"
+                  name={`q${qi}`}
+                  checked={answers[qi] === oi}
+                  disabled={timeUp}
+                  onChange={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
+                />
+              ) : (
+                <input
+                  type="checkbox"
+                  checked={Array.isArray(answers[qi]) && answers[qi].includes(oi)}
+                  disabled={timeUp}
+                  onChange={() => setAnswers((a) => a.map((v, i) => {
+                    if (i !== qi) return v;
+
+                    const selected = Array.isArray(v) ? v : [];
+                    const next = selected.includes(oi)
+                      ? selected.filter((answer) => answer !== oi)
+                      : [...selected, oi].sort((left, right) => left - right);
+                    return next.length === 0 ? null : next;
+                  }))}
+                />
+              )}
               {opt}
             </label>
           ))}

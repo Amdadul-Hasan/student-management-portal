@@ -7,13 +7,21 @@ export interface SingleQuestion {
   marks: number;
 }
 
-// Union of all supported question shapes (extended by later issues).
-export type Question = SingleQuestion;
+// One select-all-that-apply MCQ. `answers` contains indexes into `options`.
+export interface MultipleQuestion {
+  type: 'multiple';
+  question: string;
+  options: string[];
+  answers: number[];
+  marks: number;
+}
+
+export type Question = SingleQuestion | MultipleQuestion;
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-// Question as shown to students: no answer key.
-export type PublicQuestion = DistributiveOmit<Question, 'answer'>;
+// Question as shown to students: no answer keys.
+export type PublicQuestion = DistributiveOmit<Question, 'answer' | 'answers'>;
 
 // Row of the exams table (questions is stored as JSON text).
 export interface ExamRow {
@@ -114,10 +122,12 @@ export interface ExamSubmissionRow {
   submitted_at: string;
 }
 
-// Body of POST /exams/:token/submit. answers[i] is the chosen option index for question i.
+// Body of POST /exams/:token/submit. Multiple-choice entries use arrays; unanswered entries use null.
+export type SubmittedAnswer = number | number[] | null;
+
 export interface SubmitExamInput {
   roll_number: string;
-  answers: (number | null)[];
+  answers: SubmittedAnswer[];
 }
 
 // POST /exams/:token/submit
