@@ -3,9 +3,9 @@ import { AssignmentEntity } from './assignments';
 import { StudentEntity } from './students';
 
 @Entity('assignment_submissions')
-@Check('CHK_assignment_submission_owner', '(student_id IS NOT NULL AND team_id IS NULL) OR (student_id IS NULL AND team_id IS NOT NULL)')
 @Unique(['assignment_id', 'student_id'])
 @Unique(['assignment_id', 'team_id'])
+@Check('("student_id" IS NOT NULL) <> ("team_id" IS NOT NULL)')
 export class AssignmentSubmissionEntity {
   @PrimaryGeneratedColumn({ type: 'integer' })
   id!: number;
@@ -13,16 +13,8 @@ export class AssignmentSubmissionEntity {
   @Column({ type: 'integer' })
   assignment_id!: number;
 
-  @ManyToOne(() => AssignmentEntity, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'assignment_id' })
-  assignment!: AssignmentEntity;
-
   @Column({ type: 'integer', nullable: true })
   student_id!: number | null;
-
-  @ManyToOne(() => StudentEntity, { nullable: true, onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'student_id' })
-  student!: StudentEntity | null;
 
   @Column({ type: 'integer', nullable: true })
   team_id!: number | null;
@@ -33,6 +25,7 @@ export class AssignmentSubmissionEntity {
   @Column({ type: 'text', nullable: true })
   file_path!: string | null;
 
+  // ISO 8601 UTC timestamp provided by the caller.
   @Column({ type: 'text' })
   submitted_at!: string;
 
@@ -44,4 +37,12 @@ export class AssignmentSubmissionEntity {
 
   @Column({ type: 'text', nullable: true })
   feedback!: string | null;
+
+  @ManyToOne(() => AssignmentEntity, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'assignment_id' })
+  assignment?: AssignmentEntity;
+
+  @ManyToOne(() => StudentEntity, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'student_id' })
+  student?: StudentEntity | null;
 }

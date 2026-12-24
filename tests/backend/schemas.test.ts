@@ -178,3 +178,123 @@ describe('migrations', () => {
     });
   });
 });
+
+describe('assignment submissions', () => {
+  const individualId = 101;
+  const teamAssignmentId = 102;
+  const teamId = 201;
+  let studentId: number;
+
+  beforeEach(async () => {
+    // Create a fake student.
+    studentId = await insertRow(db, StudentEntity, {
+      roll_number: '7501',
+      name: 'Test Student',
+      section: 'A1',
+    });
+
+    // Find the existing section and its semester.
+    const [section] = await db.query(
+      "SELECT id, semester_id FROM sections WHERE name = 'A1' ORDER BY id LIMIT 1",
+    );
+
+    // Seed a team when the ASG-04 teams table is available.
+    const [teamsTable] = await db.query(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'teams'",
+    );
+
+    if (teamsTable) {
+      await db.query(
+        `INSERT INTO teams (id, semester_id, section_id, name)
+         VALUES (?, ?, ?, ?)`,
+        [teamId, section.semester_id, section.id, 'Test Team'],
+      );
+    }
+    // Create individual and team assignments.
+    const dueAt = '2026-12-31T12:00:00.000Z';
+
+    await db.query(
+      `INSERT INTO assignments
+       (id, semester_id, title, due_at, max_marks, is_team)
+       VALUES (?, ?, 'Individual Task', ?, 10, 0),
+              (?, ?, 'Team Task', ?, 10, 1)`,
+      [
+        individualId, section.semester_id, dueAt,
+        teamAssignmentId, section.semester_id, dueAt,
+      ],
+    );
+  });
+
+  const submit = (
+    assignmentId: number,
+    student: number | null,
+    team: number | null,
+  ) =>
+    db.query(
+      `INSERT INTO assignment_submissions
+       (assignment_id, student_id, team_id, url, submitted_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        assignmentId,
+        student,
+        team,
+        'https://example.test/solution',
+        '2026-12-20T10:00:00.000Z',
+      ],
+    );
+
+  it('rejects a submission with both owners', async () => {
+    await expect(
+      submit(individualId, studentId, teamId),
+    ).rejects.toThrow(/CHECK/);
+  });
+
+  it('rejects a submission with neither owner', async () => {
+    await expect(
+      submit(individualId, null, null),
+    ).rejects.toThrow(/CHECK/);
+  });
+
+  it('rejects duplicate student submissions', async () => {
+    await submit(individualId, studentId, null);
+
+    await expect(
+      submit(individualId, studentId, null),
+    ).rejects.toThrow(/UNIQUE/);
+  });
+
+  it('rejects duplicate team submissions', async () => {
+    await submit(teamAssignmentId, null, teamId);
+
+    await expect(
+      submit(teamAssignmentId, null, teamId),
+    ).rejects.toThrow(/UNIQUE/);
+  });
+
+  it('rejects an unknown assignment ID', async () => {
+    await expect(
+      submit(999999, studentId, null),
+    ).rejects.toThrow(/FOREIGN KEY/);
+  });
+
+  it('deleting a student removes only their submission', async () => {
+    await submit(individualId, studentId, null);
+    await submit(teamAssignmentId, null, teamId);
+
+    const submissions = () =>
+      db.query(
+        'SELECT student_id, team_id FROM assignment_submissions ORDER BY assignment_id',
+      );
+
+    expect(await submissions()).toEqual([
+      { student_id: studentId, team_id: null },
+      { student_id: null, team_id: teamId },
+    ]);
+
+    await db.getRepository(StudentEntity).delete({ id: studentId });
+
+    expect(await submissions()).toEqual([
+      { student_id: null, team_id: teamId },
+    ]);
+  });
+});
