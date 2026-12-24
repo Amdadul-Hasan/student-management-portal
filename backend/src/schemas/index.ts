@@ -8,6 +8,10 @@ import { SemesterEntity } from './semesters';
 import { LabEntity } from './labs';
 import { MaterialEntity } from './materials';
 import { UserEntity } from './users';
+import { CheckpointEntity } from './checkpoints';
+import { RubricItemEntity } from './rubric_items';
+import { CheckpointMarkEntity } from './checkpoint_marks';
+import { CheckpointCommentEntity } from './checkpoint_comments';
 
 export {
   AttendanceEntity,
@@ -20,6 +24,10 @@ export {
   LabEntity,
   MaterialEntity,
   UserEntity,
+  CheckpointEntity,
+  RubricItemEntity,
+  CheckpointMarkEntity,
+  CheckpointCommentEntity,
 };
 
 export const entities = [
@@ -33,4 +41,8 @@ export const entities = [
   LabEntity,
   MaterialEntity,
   UserEntity,
+  CheckpointEntity,
+  RubricItemEntity,
+  CheckpointMarkEntity,
+  CheckpointCommentEntity,
 ];

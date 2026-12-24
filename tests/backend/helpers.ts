@@ -9,9 +9,13 @@ import { createDb } from '../../backend/src/db';
 import { createApp } from '../../backend/src/app';
 import {
   AttendanceEntity,
+  CheckpointCommentEntity,
+  CheckpointEntity,
+  CheckpointMarkEntity,
   ExamEntity,
   ExamSubmissionEntity,
   SemesterEntity,
+  RubricItemEntity,
   SessionEntity,
   StudentEntity,
   UserEntity,
@@ -40,6 +44,10 @@ export function useTestApp(): TestApp {
 
   beforeEach(async () => {
     for (const entity of [
+      CheckpointMarkEntity,
+      CheckpointCommentEntity,
+      RubricItemEntity,
+      CheckpointEntity,
       ExamSubmissionEntity,
       AttendanceEntity,
       ExamEntity,
