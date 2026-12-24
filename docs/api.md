@@ -16,6 +16,7 @@ Binary Excel exports (`.xlsx`) and OAuth redirects (`302`) bypass the JSON envel
 Authentication uses an `express-session` cookie backed by SQLite (`HttpOnly`, `SameSite=Lax`, `Secure` in production, 7-day max age).
 
 - **Public:** No session required.
+- **Signed-in:** Requires any authenticated role (`admin` or `student`) via `requireSignedIn`. Returns `401` (`Not authenticated`) otherwise.
 - **Admin:** Requires `role === 'admin'` via `requireAdmin`. Returns `401` (`Not authenticated`) otherwise.
 - **Student:** Requires `role === 'student'` and a linked student record via `requireStudent`. Returns `401` (`Not authenticated`), `403` (`Students only`), or `403` (`Link your roll number first`).
 
@@ -278,7 +279,7 @@ Question validation (`convert: false`, strict types):
 
 ### PUT /api/exams/:id
 - **Auth:** Admin
-- **Body:** Same shape as `POST /api/exams` (legacy `null` `starts_at`/`ends_at` may be preserved only after the exam has started). After `starts_at`, times, question count, option count, and extra question fields are locked; editing answers or marks regrades existing submissions in a transaction.
+- **Body:** `{ "title": string, "questions": Question[], "starts_at": ISO 8601 date-time | null, "ends_at": ISO 8601 date-time | null, "story"?: string | null }` (legacy `null` `starts_at`/`ends_at` may be preserved only after the exam has started). After `starts_at`, times, question count, option count, and extra question fields are locked; editing answers or marks regrades existing submissions in a transaction.
 - **Response (`200`):** `{ "id": number, "title": string, "share_token": string, "regraded": number }`
 - **Errors:**
   - `400` Validation error, `starts_at and ends_at must be ISO 8601 date-times`, or `ends_at must be after starts_at`
@@ -397,6 +398,64 @@ Question validation (`convert: false`, strict types):
   - `401` `Not authenticated`
   - `403` `Students only` | `Link your roll number first`
   - `404` `Assignment not found`
+
+---
+
+## Course Content
+
+### GET /api/labs
+- **Auth:** Signed-in
+- **Query:** `semester_id` (optional positive integer; defaults to active semester)
+- **Response (`200`):** Array of `LabWithMaterials`: `{ id, semester_id, phase, number, title, topics, week, materials: Material[] }` ordered by `number ASC` (materials ordered by `position ASC, id ASC`). Returns `[]` if no active semester or no labs exist.
+- **Errors:**
+  - `400` Validation error (`semester_id must be a positive integer`)
+  - `401` `Not authenticated`
+
+### PUT /api/labs/:id
+- **Auth:** Admin
+- **Body:** `{ "title": non-empty trimmed string, "week": integer (1..52) | null, "topics": string (allows "") }` (all required)
+- **Response (`200`):** Updated `Lab`: `{ id, semester_id, phase, number, title, topics, week }`.
+- **Errors:**
+  - `400` Validation error
+  - `401` `Not authenticated`
+  - `404` `Lab not found`
+
+### GET /api/materials
+- **Auth:** Signed-in
+- **Response (`200`):** Array of general resource-library `Material` objects (`lab_id: null`): `{ id, lab_id, category, title, url, position }` ordered by `position ASC, id ASC`.
+- **Errors:** `401` `Not authenticated`
+
+### POST /api/materials
+- **Auth:** Admin
+- **Body:** `{ "lab_id": positive integer | null, "category": non-empty trimmed string, "title": non-empty trimmed string, "url": string (https URL with hostname, max 2048 chars) }` (all required; assigned `position` = last position in its group + 1)
+- **Response (`201`):** Created `Material`.
+- **Errors:**
+  - `400` Validation error (`url must start with https://`, etc.) or `Lab does not exist`
+  - `401` `Not authenticated`
+
+### PUT /api/materials/order
+- **Auth:** Admin
+- **Body:** `{ "lab_id": positive integer | null, "material_ids": positive integer[] }` (`material_ids` must match the exact set of material IDs in that group; rewrites positions `0, 1, 2, ...` in a transaction)
+- **Response (`200`):** Reordered array of `Material` for that group (`position ASC, id ASC`).
+- **Errors:**
+  - `400` Validation error or `material_ids must match the materials in this group`
+  - `401` `Not authenticated`
+
+### PUT /api/materials/:id
+- **Auth:** Admin
+- **Body:** `{ "category": non-empty trimmed string, "title": non-empty trimmed string, "url": string (https URL with hostname, max 2048 chars) }` (all required)
+- **Response (`200`):** Updated `Material`.
+- **Errors:**
+  - `400` Validation error (`url must start with https://`, etc.)
+  - `401` `Not authenticated`
+  - `404` `Material not found`
+
+### DELETE /api/materials/:id
+- **Auth:** Admin
+- **Response (`200`):** `{ "deleted": true }`
+- **Errors:**
+  - `401` `Not authenticated`
+  - `404` `Material not found`
 
 ---
 
