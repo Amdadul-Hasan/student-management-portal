@@ -65,6 +65,8 @@ describe('semesters', () => {
     const runner = db.createQueryRunner();
     try {
       const migration = new AddSemesters1797616335384();
+      // AddSections now depends on semesters, so remove it first as a full revert would.
+      await runner.query('DROP TABLE IF EXISTS "sections"');
       await migration.down(runner);
       expect(await runner.hasTable('semesters')).toBe(false);
 
@@ -80,6 +82,8 @@ describe('semesters', () => {
     const runner = db.createQueryRunner();
     try {
       const migration = new AddSemesters1797616335384();
+      // AddSections now depends on semesters, so remove it first as a full revert would.
+      await runner.query('DROP TABLE IF EXISTS "sections"');
       await migration.down(runner);
 
       await insertRow(db, StudentEntity, { roll_number: '1', name: 'A', section: 'A1' });
