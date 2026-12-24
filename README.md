@@ -23,8 +23,34 @@ Frontend (separate terminal):
 npm run dev:frontend
 ```
 
-Visit the Vite URL for the student-facing pages (`/attendance`, `/exam/:token`)
-and the instructor pages (`/login`, `/dashboard`, `/sessions`, `/students`, `/exams`).
+Current pages and routes:
+
+- Student: `/attendance`, `/my-attendance`, `/onboarding`, `/me/assignments`,
+  `/me/assignments/:id`, and `/exam/:token`.
+- Instructor: `/login`, `/dashboard`, `/sessions`, `/students`, `/semesters`,
+  `/exams`, `/exams/:id/submissions`, `/exams/:id/analysis`, and `/assignments`.
+
+The `:token` and `:id` parts are route parameters. Unrecognized paths redirect to
+`/dashboard`.
+
+## Environment variables
+
+Copy `backend/.env.example` to `backend/.env` for local development. Keep real
+credentials in the ignored `.env` file; use placeholders in shared examples.
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | Backend HTTP port; defaults to `4000`. |
+| `ADMIN_USERNAME` | Username for instructor password login. |
+| `ADMIN_PASSWORD` | Password for instructor password login. |
+| `SESSION_SECRET` | Secret used to sign session cookies; production requires at least 16 characters. |
+| `DB_PATH` | SQLite database path, relative to the backend directory; defaults to `backend/data.sqlite`. |
+| `NODE_ENV` | Runtime mode. Set to `production` on the server; production enables secure cookies and requires Google OAuth settings. |
+| `GOOGLE_CLIENT_ID` | Google OAuth web client ID. Required in production. |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret. Required in production. |
+| `GOOGLE_REDIRECT_URI` | OAuth callback URL registered with Google. Required in production. |
+| `ALLOWED_EMAIL_DOMAINS` | Comma-separated email domains allowed for Google sign-in. |
+| `GITHUB_TOKEN` | Optional read-only GitHub token used for GitHub activity. |
 
 ## Running tests
 
@@ -50,14 +76,13 @@ npm run test:e2e    # playwright, headless (needs `npx playwright install chromi
 4. From the repo root: `pm2 start ecosystem.config.js`. One PM2 process serves
    both the API and the frontend. It must run as a single instance, see the
    comment in `ecosystem.config.js`.
-5. Copy `nginx.conf.example` to your Nginx sites-available, update `server_name`,
+5. Copy `nginx.conf` to your Nginx sites-available, update `server_name`,
    then reload Nginx.
 6. Point DNS at the VPS and set up SSL (e.g. via `certbot --nginx`) **before**
    trying to log in. The admin login session cookie is `secure: true` in
    production, so it is only ever stored by the browser over HTTPS — over
    plain HTTP, login will appear to succeed but the session will never
-   stick, and you'll be bounced straight back to `/login`. See the comment
-   at the top of `nginx.conf.example` for details.
+   stick, and you'll be bounced straight back to `/login`.
 
 Pushes to `master` deploy automatically via `.github/workflows/deploy.yml`. To release, open a pull request from `develop` into `master`.
 
