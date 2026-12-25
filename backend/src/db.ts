@@ -5,8 +5,7 @@ import { entities } from './schemas';
 
 // Loaded by glob so new migrations need no shared registry. TypeORM orders them by the
 // timestamp in the class name. '[0-9]*-*' skips any non-migration file in the folder.
-export const migrations = [path.join(__dirname, 'migrations', '[0-9]*-*.{ts,js}')];
-
+export const migrations = [path.join(__dirname, 'migrations', '[0-9]*-*.{ts,js}').replace(/\\/g, '/')];
 // Not initialized. The app uses createDb(); the TypeORM CLI uses data-source.ts.
 export function createDataSource(filename: string): DataSource {
   return new DataSource({
