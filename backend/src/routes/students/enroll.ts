@@ -6,8 +6,8 @@ import { StudentEntity, EnrollmentEntity, SectionEntity, SemesterEntity } from '
 import { getActiveSemester } from '../../util/semester';
 
 const enrollStudentSchema = Joi.object({
-  student_id: Joi.number().integer().min(1).required()
-    .messages({ 'any.required': 'student_id is required', 'number.base': 'student_id is required' }),
+  roll_number: Joi.alternatives(Joi.string(), Joi.number()).required()
+    .messages({ 'alternatives.types': 'roll_number is required', 'alternatives.match': 'roll_number is required' }),
   section: Joi.string().required()
     .messages({ 'any.required': 'section is required' }),
   semester_id: Joi.number().integer().min(1),
@@ -24,10 +24,10 @@ router.post('/enrollments', requireAdmin, async (req, res) => {
 
   if (error) return createReply(res, 400, { error: error.details[0].message });
 
-  const studentId: number = value.student_id;
-  const student = await db.getRepository(StudentEntity).findOneBy({ id: studentId });
+    const rollNumber = String(value.roll_number);
+  const student = await db.getRepository(StudentEntity).findOneBy({ roll_number: rollNumber });
 
-  if (!student) return createReply(res, 404, { error: 'Student not found' });
+  if (!student) return createReply(res, 404, { error: `Student with roll number ${rollNumber} not found` });
 
   const semesterId = value.semester_id as number | undefined;
 
@@ -49,14 +49,13 @@ router.post('/enrollments', requireAdmin, async (req, res) => {
   }
 
   const enrollments = db.getRepository(EnrollmentEntity);
-  const alreadyEnrolled = await enrollments.existsBy({ student_id: studentId, semester_id: resolvedSemesterId });
-
+  const alreadyEnrolled = await enrollments.existsBy({ student_id: student.id, semester_id: resolvedSemesterId });
   if (alreadyEnrolled) {
     return createReply(res, 409, { error: 'Student is already enrolled in this semester' });
   }
 
-  await enrollments.insert({ student_id: studentId, semester_id: resolvedSemesterId, section_id: section.id });
-
+  await enrollments.insert({ student_id: student.id, semester_id: resolvedSemesterId, section_id: section.id });
+  
   const result: Student = { id: student.id, roll_number: student.roll_number, name: student.name, email: student.email, section: value.section };
 
   return createReply(res, 201, { data: result });

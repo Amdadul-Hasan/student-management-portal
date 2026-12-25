@@ -15,6 +15,7 @@ export interface StudentInput {
   name: string;
   section: Section;
   email?: string | null;
+  semester_id?: number;
 }
 
 // Body of PUT /students/:id. section is optional (kept as is when omitted).
@@ -23,10 +24,12 @@ export interface StudentUpdateInput {
   name: string;
   email?: string | null;
   section?: Section;
+  semester_id?: number;
 }
 
 export interface BulkCreateStudentsInput {
   students: StudentInput[];
+  semester_id?: number;
 }
 
 // POST /students/bulk
@@ -38,4 +41,11 @@ export interface BulkCreateStudentsResult {
 // DELETE /students/:id
 export interface DeleteStudentResult {
   deleted: true;
+}
+
+// Body of POST /enrollments
+export interface EnrollStudentInput {
+  roll_number: string;
+  section: Section;
+  semester_id?: number;
 }

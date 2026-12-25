@@ -12,6 +12,7 @@ import type {
   DeleteAssignmentResult,
   DeleteMaterialResult,
   DeleteStudentResult,
+  EnrollStudentInput,
   Exam,
   ExamAnalysis,
   ExamUpdateInput,
@@ -107,6 +108,8 @@ export const api = {
   deleteStudent: (id: number) => request<DeleteStudentResult>(`/students/${id}`, { method: 'DELETE' }),
   bulkAddStudents: (students: StudentInput[]) =>
     request<BulkCreateStudentsResult>('/students/bulk', { method: 'POST', body: { students } }),
+  enrollStudent: (input: EnrollStudentInput) =>
+    request<Student>('/enrollments', { method: 'POST', body: input }),
 
   getAssignments: (semester_id?: number) =>
     request<Assignment[]>(`/assignments${semester_id === undefined ? '' : `?semester_id=${semester_id}`}`),

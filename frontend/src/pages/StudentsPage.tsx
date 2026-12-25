@@ -19,7 +19,10 @@ export default function StudentsPage() {
   const addRef = useRef<HTMLDialogElement>(null);
   const bulkRef = useRef<HTMLDialogElement>(null);
   const deleteRef = useRef<HTMLDialogElement>(null);
+  const enrollRef = useRef<HTMLDialogElement>(null);
   const [toDelete, setToDelete] = useState<Student | null>(null);
+  const [enrollRoll, setEnrollRoll] = useState('');
+  const [enrollSection, setEnrollSection] = useState<Section>(SECTIONS[0]);
 
   function load() {
     api.getStudents(section).then(setStudents).catch((err: Error) => setError(err.message));
@@ -62,6 +65,25 @@ export default function StudentsPage() {
     }
   }
 
+    function openEnroll() {
+    setError('');
+    setEnrollRoll('');
+    setEnrollSection(section);
+    enrollRef.current?.showModal();
+  }
+
+  async function enrollExisting(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    try {
+      await api.enrollStudent({ roll_number: enrollRoll, section: enrollSection });
+      enrollRef.current?.close();
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   async function addBulk(e: FormEvent) {
     e.preventDefault();
     setError('');
@@ -94,6 +116,7 @@ export default function StudentsPage() {
         <input placeholder="Search by roll number" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="spacer" onClick={() => openForm()}>Add student</button>
         <button className="btn-ghost" onClick={() => { setError(''); bulkRef.current?.showModal(); }}>Bulk import</button>
+        <button className="btn-ghost" onClick={openEnroll}>Enroll existing student</button>
       </div>
       {error && <p className="error">{error}</p>}
 
@@ -113,13 +136,26 @@ export default function StudentsPage() {
       </dialog>
 
       <dialog ref={deleteRef} className="modal" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-        <h2>Delete student</h2>
-        <p>Delete {toDelete?.roll_number} {toDelete?.name}? Their attendance and exam submissions are deleted too. This cannot be undone.</p>
-        {error && <p className="error">{error}</p>}
+        <h2>Remove student from roster</h2>
+        <p>Remove {toDelete?.roll_number} {toDelete?.name} from the {section} roster this semester? Their attendance and exam records are kept, and they can be enrolled again later.</p>        {error && <p className="error">{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn-ghost" onClick={() => deleteRef.current?.close()}>Cancel</button>
           <button type="button" onClick={confirmDelete}>Delete</button>
         </div>
+      </dialog>
+
+            <dialog ref={enrollRef} className="modal" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <form onSubmit={enrollExisting}>
+          <h2>Enroll existing student</h2>
+          <p className="meta">For a student already in the system (e.g. from a previous semester) who isn't enrolled this semester yet.</p>
+          <input placeholder="Roll number" value={enrollRoll} onChange={(e) => setEnrollRoll(e.target.value)} />
+          <Select value={enrollSection} onChange={setEnrollSection} options={SECTION_OPTIONS} label="Section" />
+          {error && <p className="error">{error}</p>}
+          <div className="modal-actions">
+            <button type="button" className="btn-ghost" onClick={() => enrollRef.current?.close()}>Cancel</button>
+            <button type="submit">Enroll</button>
+          </div>
+        </form>
       </dialog>
 
       <dialog ref={bulkRef} className="modal" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
