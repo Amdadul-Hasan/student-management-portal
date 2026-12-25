@@ -22,6 +22,7 @@ import bulkCreateStudents from './routes/students/bulk-create';
 import createStudent from './routes/students/create';
 import updateStudent from './routes/students/update';
 import removeStudent from './routes/students/remove';
+import enrollStudent from './routes/students/enroll';
 import listAssignments from './routes/assignments/list';
 import createAssignment from './routes/assignments/create';
 import updateAssignment from './routes/assignments/update';
@@ -152,6 +153,7 @@ export function createApp(db: DataSource): Express {
   app.use('/api', createStudent);
   app.use('/api', updateStudent);
   app.use('/api', removeStudent);
+  app.use('/api', enrollStudent);
   app.use('/api', listAssignments);
   app.use('/api', createAssignment);
   app.use('/api', updateAssignment);

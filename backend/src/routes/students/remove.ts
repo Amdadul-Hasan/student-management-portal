@@ -1,28 +1,39 @@
+import Joi from 'joi';
 import { Router } from 'express';
 import { createReply } from 'portal-shared';
 import { requireAdmin } from '../../middleware/auth';
-import { AttendanceEntity, ExamSubmissionEntity, StudentEntity } from '../../schemas';
+import { EnrollmentEntity, SemesterEntity } from '../../schemas';
+import { getActiveSemester } from '../../util/semester';
 import { toId } from '../../util/id';
+
+const querySchema = Joi.object({
+  semester_id: Joi.number().integer().min(1).messages({
+    'number.base': 'semester_id must be a positive integer',
+    'number.integer': 'semester_id must be a positive integer',
+    'number.min': 'semester_id must be a positive integer',
+  }),
+}).unknown(true);
 
 const router = Router();
 
 router.delete('/students/:id', requireAdmin, async (req, res) => {
   const { db } = req.app.locals;
   const id = toId(req.params.id);
+  const { error, value } = querySchema.validate(req.query ?? {}, { abortEarly: true });
 
-  // Attendance and exam submissions reference the student, so they go with it.
-  // ponytail: the sqlite driver has one shared connection, so two overlapping transactions fail and a failed
-  // one also rolls back writes from other requests made meanwhile. Fine for rare admin deletes; revisit if not.
-  const deleted = await db.transaction(async (manager) => {
-    await manager.delete(ExamSubmissionEntity, { student_id: id });
-    await manager.delete(AttendanceEntity, { student_id: id });
+  if (error) return createReply(res, 400, { error: error.details[0].message });
 
-    const { affected } = await manager.delete(StudentEntity, { id });
+  const semesterId = (value.semester_id as number | undefined) ?? (await getActiveSemester(db))?.id;
 
-    return affected ?? 0;
-  });
+  if (semesterId === undefined) {
+    return createReply(res, 404, { error: 'No active semester' });
+  }
 
-  if (deleted === 0) return createReply(res, 404, { error: 'Student not found' });
+  // Only the enrollment for this semester is removed. The student record, their
+  // attendance, and their exam submissions stay — they may still be enrolled elsewhere.
+  const { affected } = await db.getRepository(EnrollmentEntity).delete({ student_id: id, semester_id: semesterId });
+
+  if ((affected ?? 0) === 0) return createReply(res, 404, { error: 'Student not found in this semester' });
 
   return createReply(res, 200, { data: { deleted: true as const } });
 });
