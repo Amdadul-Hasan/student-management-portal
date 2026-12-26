@@ -21,6 +21,7 @@ import {
   SessionEntity,
   SemesterEntity,
   RubricItemEntity,
+  SectionEntity,
   StudentEntity,
   UserEntity,
   EnrollmentEntity,
@@ -105,8 +106,22 @@ export async function insertRow<T extends object>(
   return result.identifiers[0].id;
 }
 
-export function insertStudent(db: DataSource, roll_number: string, section: Section = 'A1', name = `Student ${roll_number}`) {
-  return insertRow(db, StudentEntity, { roll_number, name, section });
+// Creates the student AND enrolls them in the active semester's section of that name,
+export async function insertStudent(
+  db: DataSource,
+  roll_number: string,
+  section: Section = 'A1',
+  name = `Student ${roll_number}`,
+): Promise<number> {
+  const studentId = await insertRow(db, StudentEntity, { roll_number, name, section });
+  const semesterId = await activeSemesterId(db);
+  const sectionRow = await db.getRepository(SectionEntity).findOneBy({ semester_id: semesterId, name: section });
+
+  if (sectionRow) {
+    await insertRow(db, EnrollmentEntity, { student_id: studentId, semester_id: semesterId, section_id: sectionRow.id });
+  }
+
+  return studentId;
 }
 
 // Id of the active semester. Tests that insert ExamEntity rows directly must pass
