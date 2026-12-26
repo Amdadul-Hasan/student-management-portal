@@ -3,8 +3,8 @@ import type { DataSource, QueryRunner } from 'typeorm';
 import type { Section } from 'portal-shared';
 import { createDb } from '../../backend/src/db';
 import { AddEnrollments1798117026257 } from '../../backend/src/migrations/1798117026257-AddEnrollments';
-import { EnrollmentEntity, SectionEntity } from '../../backend/src/schemas';
-import { insertStudent } from './helpers';
+import { EnrollmentEntity, SectionEntity, StudentEntity } from '../../backend/src/schemas';
+import { insertRow } from './helpers';
 
 describe('AddEnrollments migration', () => {
   const migration = new AddEnrollments1798117026257();
@@ -13,7 +13,7 @@ describe('AddEnrollments migration', () => {
   let semesterId: number;
   let sections: SectionEntity[];
 
-  beforeEach(async () => {
+    beforeEach(async () => {
     db = await createDb(':memory:');
     runner = db.createQueryRunner();
 
@@ -26,8 +26,9 @@ describe('AddEnrollments migration', () => {
     expect(sections).toHaveLength(6);
 
     for (const [i, section] of sections.entries()) {
-      await insertStudent(db, `R${i}`, section.name as Section);
-    }
+      // Raw insert, not insertStudent — this test needs students with no enrollment yet,
+      // which is exactly the "before" state this migration's up() is supposed to fix.
+      await insertRow(db, StudentEntity, { roll_number: `R${i}`, name: `Student R${i}`, section: section.name as Section });    }
   });
 
   afterEach(async () => {

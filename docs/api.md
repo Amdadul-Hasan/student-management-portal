@@ -134,43 +134,59 @@ Authentication uses an `express-session` cookie backed by SQLite (`HttpOnly`, `S
 
 ### GET /api/students
 - **Auth:** Admin
-- **Query:** `section` (optional `Section`; omitted returns all sections)
-- **Response (`200`):** Array of `Student`: `{ id, roll_number, name, email, section }`.
-- **Errors:** `401` `Not authenticated`
+- **Query:** `section` (optional `Section`), `semester_id` (optional positive integer; defaults to active semester)
+- **Response (`200`):** Array of `Student`: `{ id, roll_number, name, email, section }`, only students enrolled in the resolved semester.
+- **Errors:**
+  - `400` Validation error (`semester_id must be a positive integer`)
+  - `401` `Not authenticated`
+  - `404` `No active semester`
 
 ### POST /api/students
 - **Auth:** Admin
-- **Body:** `{ "roll_number": string | number, "name": string, "section": Section, "email"?: string | null }` (`email` allows `""`/`null`; otherwise must match basic email pattern)
+- **Body:** `{ "roll_number": string | number, "name": string, "section": Section, "email"?: string | null, "semester_id"?: number }` (`email` allows `""`/`null`; otherwise must match basic email pattern; `semester_id` defaults to the active semester). Creates the student and enrolls them in that semester's section together.
 - **Response (`201`):** Created `Student`.
 - **Errors:**
-  - `400` Validation error (`roll_number is required`, `section is required`, `section must be one of ...`, `email is not valid`, etc.)
+  - `400` Validation error (`roll_number is required`, `section is required`, `Section <name> does not exist for this semester`, `email is not valid`, `Semester <id> not found`, etc.)
   - `401` `Not authenticated`
+  - `404` `No active semester`
   - `409` `Roll number <roll> already exists`
 
 ### POST /api/students/bulk
 - **Auth:** Admin
-- **Body:** `{ "students": Array<{ roll_number, name, section, email? }> }` (non-empty array; same item rules as `POST /api/students`). All-or-nothing validation; duplicate roll numbers are skipped with `INSERT OR IGNORE`.
+- **Body:** `{ "students": Array<{ roll_number, name, section, email? }>, "semester_id"?: number }` (non-empty array; same item rules as `POST /api/students`). All-or-nothing validation; duplicate roll numbers are skipped with `INSERT OR IGNORE`. Each newly inserted (not skipped) student is also enrolled in the resolved semester's section.
 - **Response (`201`):** `{ "inserted": number, "skipped": number }`
 - **Errors:**
-  - `400` Validation error (`students must be a non-empty array`, or row validation message)
+  - `400` Validation error (`students must be a non-empty array`, `Section <name> does not exist for this semester`, or row validation message)
   - `401` `Not authenticated`
+  - `404` `No active semester`
 
 ### PUT /api/students/:id
 - **Auth:** Admin
-- **Body:** `{ "roll_number": string | number, "name": string, "email"?: string | null, "section"?: Section }` (`section` kept unchanged if omitted)
-- **Response (`200`):** Updated `Student`.
+- **Body:** `{ "roll_number": string | number, "name": string, "email"?: string | null, "section"?: Section, "semester_id"?: number }` (`section`/enrollment kept unchanged if `section` is omitted; `semester_id` defaults to the active semester). If `section` is given, creates or updates this student's enrollment for that semester.
+- **Response (`200`):** Updated `Student` (its `section` reflects the student's real enrollment for the resolved semester).
 - **Errors:**
-  - `400` Validation error
+  - `400` Validation error (`Section <name> does not exist for this semester`, `Semester <id> not found`, etc.)
   - `401` `Not authenticated`
-  - `404` `Student not found`
+  - `404` `Student not found` / `No active semester`
   - `409` `Roll number <roll> already exists`
 
 ### DELETE /api/students/:id
 - **Auth:** Admin
-- **Response (`200`):** `{ "deleted": true }` (also deletes the student's attendance and exam submissions in a transaction)
+- **Query:** `semester_id` (optional positive integer; defaults to the active semester)
+- **Response (`200`):** `{ "deleted": true }`. Only removes the student's enrollment for that semester — the student record, their attendance, and their exam submissions are kept, since they may be enrolled in other semesters.
 - **Errors:**
   - `401` `Not authenticated`
-  - `404` `Student not found`
+  - `404` `Student not found in this semester` / `No active semester`
+
+### POST /api/enrollments
+- **Auth:** Admin
+- **Body:** `{ "roll_number": string, "section": Section, "semester_id"?: number }` (`semester_id` defaults to the active semester). Enrolls an existing student (identified by roll number) who isn't yet enrolled in that semester.
+- **Response (`201`):** `Student` (reflecting the new enrollment's section).
+- **Errors:**
+  - `400` Validation error (`roll_number is required`, `section is required`, `Section <name> does not exist for this semester`, `Semester <id> not found`)
+  - `401` `Not authenticated`
+  - `404` `Student with roll number <roll> not found` / `No active semester`
+  - `409` `Student is already enrolled in this semester`
 
 ---
 

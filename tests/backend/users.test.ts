@@ -52,16 +52,17 @@ it('rejects a link to a student who does not exist', async () => {
   ).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_FOREIGNKEY' });
 });
 
-it('deleting a student keeps the user and clears the link', async () => {
+it('deleting a student only unenrolls them; the user link is untouched', async () => {
   const studentId = await insertStudent(ctx.db, '1');
   const id = await insertRow(ctx.db, UserEntity, { ...firstUser, student_id: studentId });
 
   const res = await ctx.admin.delete(`/api/students/${studentId}`);
   expect(expectSuccess(res)).toEqual({ deleted: true });
-  expect(await ctx.db.getRepository(StudentEntity).count()).toBe(0);
+  // the student row itself is never removed anymore — only the enrollment is
+  expect(await ctx.db.getRepository(StudentEntity).count()).toBe(1);
 
   const user = await ctx.db.getRepository(UserEntity).findOneByOrFail({ id });
-  expect(user.student_id).toBeNull();
+  expect(user.student_id).toBe(studentId);
 });
 
 it('reverts and reapplies the users migration without losing students', async () => {
