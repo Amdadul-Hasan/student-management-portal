@@ -86,11 +86,11 @@ test('bulk import adds students and skips existing roll numbers', async ({ page 
   await expect(row(page, '1106')).toContainText('Bulk One');
 });
 
-test('bulk import rejects an invalid section', async ({ page }) => {
+test('bulk import rejects a section that does not exist', async ({ page }) => {
   await page.getByRole('button', { name: 'Bulk import' }).click();
   await dialog(page).locator('textarea').fill('1108,Z9,,Bad Section');
   await dialog(page).getByRole('button', { name: 'Import' }).click();
-  await expect(dialog(page).getByText(/section must be one of/)).toBeVisible();
+  await expect(dialog(page).getByText(/Section Z9 does not exist for this semester/)).toBeVisible();
 });
 
 test('delete asks for confirmation', async ({ page }) => {
@@ -99,7 +99,7 @@ test('delete asks for confirmation', async ({ page }) => {
   await expect(row(page, '1109')).toBeVisible();
 
   await row(page, '1109').getByRole('button', { name: 'Delete' }).click();
-  await expect(dialog(page)).toContainText('Delete 1109 Delete Me?');
+  await expect(dialog(page)).toContainText('Remove 1109 Delete Me');
   await dialog(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(row(page, '1109')).toBeVisible();
 
